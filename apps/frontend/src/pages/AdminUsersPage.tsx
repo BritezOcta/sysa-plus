@@ -5,6 +5,7 @@ import adminStyles from '../components/admin/AdminPages.module.css'
 import tableStyles from '../components/academic/CurriculumTableView.module.css'
 import modalStyles from '../components/academic/Modals.module.css'
 import { ConfirmActionModal } from '../components/academic/modals'
+import CreateUserModal from '../components/admin/CreateUserModal'
 import UserStatusModal from '../components/admin/UserStatusModal'
 import ModalShell from '../components/ui/ModalShell'
 import ToastViewport from '../components/ui/ToastViewport'
@@ -29,7 +30,8 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<AdminUserRow | null>(null)
-  const [result, setResult] = useState<{ temporaryPassword: string; fullName: string; dni: string } | null>(null)
+  const [result, setResult] = useState<{ temporaryPassword: string; fullName: string; dni: string; created?: boolean } | null>(null)
+  const [creatingUser, setCreatingUser] = useState(false)
   const [copied, setCopied] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const { toasts, pushToast, dismissToast } = useToastNotifications()
@@ -113,6 +115,9 @@ export default function AdminUsersPage() {
                 Buscá alumnos, profesores o administradores y restablecé su contraseña. El usuario recibe una clave temporal y debe cambiarla al iniciar sesión. A los alumnos y profesores también podés darlos de baja (con el motivo) o reactivarlos.
               </p>
             </div>
+            <button type="button" className={modalStyles.primaryBtn} onClick={() => setCreatingUser(true)}>
+              Nuevo usuario
+            </button>
           </div>
         </section>
 
@@ -235,10 +240,23 @@ export default function AdminUsersPage() {
         />
       )}
 
+      {creatingUser && (
+        <CreateUserModal
+          onClose={() => setCreatingUser(false)}
+          onCreated={(user, temporaryPassword) => {
+            setCreatingUser(false)
+            setCopied(false)
+            setResult({ temporaryPassword, fullName: user.fullName, dni: user.dni, created: true })
+            pushToast('success', 'Usuario creado', `${user.fullName} ya puede iniciar sesión con la contraseña temporal.`)
+            setReloadKey((k) => k + 1)
+          }}
+        />
+      )}
+
       {result && (
         <ModalShell
           titleId="temp-password-title"
-          title="Contraseña temporal generada"
+          title={result.created ? 'Usuario creado' : 'Contraseña temporal generada'}
           subtitle={`${result.fullName} · DNI ${result.dni}`}
           closeAriaLabel="Cerrar"
           onRequestClose={() => setResult(null)}

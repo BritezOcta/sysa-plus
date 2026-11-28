@@ -15,8 +15,35 @@ export interface AdminUserRow {
   deactivation: { reason: string; at: string; byName: string | null } | null
 }
 
+export interface NewUserPayload {
+  role: AdminUserRow['role']
+  dni: string
+  firstName: string
+  lastName: string
+  email: string
+  /** Solo alumnos. */
+  legajo?: string
+  careerId?: string
+}
+
+export interface CareerOption {
+  id: string
+  name: string
+  plan: string
+}
+
 /** Administrador/Director: usuarios y restablecimiento de contraseña. */
 export const adminUsersApi = {
+  /** Carreras con plan activo, para inscribir al alumno que se da de alta. */
+  creationOptions(): Promise<{ careers: CareerOption[] }> {
+    return apiRequest('/admin/users/options')
+  },
+
+  /** Alta de usuario: devuelve la contraseña temporal una sola vez. */
+  create(payload: NewUserPayload): Promise<{ user: AdminUserRow; temporaryPassword: string }> {
+    return apiRequest('/admin/users', { method: 'POST', body: payload })
+  },
+
   search(search: string, role: string, status: '' | 'active' | 'inactive'): Promise<{ users: AdminUserRow[]; limit: number }> {
     const query = new URLSearchParams({ ...(search ? { search } : {}), ...(role ? { role } : {}), ...(status ? { status } : {}) })
     return apiRequest(`/admin/users?${query.toString()}`)

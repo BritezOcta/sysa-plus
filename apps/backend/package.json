@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/attendance.test.ts src/lib/courseCondition.test.ts src/lib/studentCourses.test.ts src/lib/studentStatus.test.ts src/lib/correlativityRequirements.test.ts src/lib/loginIpLimiter.test.ts tests/academic.validation.test.ts",
+    "test": "tsx --test src/lib/attendance.test.ts src/lib/courseCondition.test.ts src/lib/studentCourses.test.ts src/lib/studentStatus.test.ts src/lib/correlativityRequirements.test.ts src/lib/loginIpLimiter.test.ts src/lib/newUserInput.test.ts tests/academic.validation.test.ts",
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
@@ -20,7 +20,7 @@
     "db:bootstrap": "tsx prisma/bootstrap.ts",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "test:integration": "tsx --test tests/academic.integration.test.ts tests/studentCourses.integration.test.ts tests/studentStatus.integration.test.ts tests/enrollmentConcurrency.integration.test.ts tests/loginIpThrottle.integration.test.ts"
+    "test:integration": "tsx --test tests/academic.integration.test.ts tests/studentCourses.integration.test.ts tests/studentStatus.integration.test.ts tests/enrollmentConcurrency.integration.test.ts tests/loginIpThrottle.integration.test.ts tests/userCreation.integration.test.ts"
   },
   "keywords": [],
   "author": "",

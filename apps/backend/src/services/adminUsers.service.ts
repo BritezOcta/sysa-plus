@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import bcrypt from "bcrypt";
 import { AppError } from "../lib/AppError.js";
 import { prisma } from "../lib/prisma.js";
+import { parseNewUserInput, type NewUserInput } from "../lib/newUserInput.js";
 import { parseStudentStatusInput } from "../lib/studentStatus.js";
 import { ROLES } from "../types/auth.js";
 import { ENROLLMENT_STATUS, EXAM_STATUS } from "../types/academic.js";
@@ -23,6 +24,43 @@ function generateTemporaryPassword(): string {
     [chars[i], chars[j]] = [chars[j]!, chars[i]!];
   }
   return chars.join("");
+}
+
+const DUPLICATE_ERRORS = {
+  dni: () => new AppError(409, "DUPLICATE_DNI", "Ya existe un usuario con ese DNI"),
+  email: () => new AppError(409, "DUPLICATE_EMAIL", "Ya existe un usuario con ese email"),
+  legajo: () => new AppError(409, "DUPLICATE_LEGAJO", "Ya existe un alumno con ese legajo"),
+};
+
+/** Traduce un choque con una restricción UNIQUE (dos altas simultáneas) al mismo error que la validación previa. */
+function mapDuplicate(err: unknown): never {
+  const text = err instanceof Error ? `${err.message} ${JSON.stringify((err as { meta?: unknown }).meta ?? "")}` : "";
+  if ((err as { code?: string })?.code === "P2002" || /UNIQUE|duplicate key/i.test(text)) {
+    if (text.includes("UQ_USERS_DNI")) throw DUPLICATE_ERRORS.dni();
+    if (text.includes("UQ_USERS_EMAIL")) throw DUPLICATE_ERRORS.email();
+    if (text.includes("UQ_STUDENT_LEGAJO")) throw DUPLICATE_ERRORS.legajo();
+  }
+  throw err;
+}
+
+function profileFor(input: NewUserInput, studyPlanId: number | null) {
+  if (input.role === ROLES.PROFESOR) return { teacherProfile: { create: {} } };
+  if (input.role === ROLES.ADMINISTRADOR) return { administratorProfile: { create: {} } };
+  return {
+    studentProfile: {
+      create: {
+        legajo: input.legajo!,
+        studentCareers: {
+          create: {
+            careerId: input.careerId!,
+            admissionYear: new Date().getFullYear(),
+            academicStatus: "ACTIVO",
+            studentStudyPlans: { create: { studyPlanId: studyPlanId! } },
+          },
+        },
+      },
+    },
+  };
 }
 
 function parseUserId(raw: unknown): number {
@@ -104,6 +142,100 @@ export const adminUsersService = {
             : null,
       })),
       limit: MAX_RESULTS,
+    };
+  },
+
+  /** Opciones del formulario de alta: carreras activas con plan activo (el más reciente). */
+  async creationOptions() {
+    const careers = await prisma.career.findMany({
+      where: { isActive: true, studyPlans: { some: { isActive: true } } },
+      orderBy: { careerName: "asc" },
+      select: {
+        careerId: true,
+        careerName: true,
+        studyPlans: { where: { isActive: true }, orderBy: { studyPlanId: "desc" }, take: 1, select: { resolution: true } },
+      },
+    });
+    return { careers: careers.map((c) => ({ id: String(c.careerId), name: c.careerName, plan: c.studyPlans[0]!.resolution })) };
+  },
+
+  /**
+   * Alta de un alumno, profesor o administrador. Se crea con una contraseña temporal (se devuelve una
+   * sola vez) que debe cambiar al primer ingreso. Al alumno se lo inscribe en la carrera elegida con su
+   * plan activo más reciente; sin eso no podría inscribirse a nada.
+   */
+  async createUser(body: unknown, actor: { userId: number; ipAddress: string | null }) {
+    const input = parseNewUserInput(body);
+
+    const [byDni, byEmail, byLegajo] = await Promise.all([
+      prisma.user.findUnique({ where: { dni: input.dni }, select: { userId: true } }),
+      prisma.user.findUnique({ where: { email: input.email }, select: { userId: true } }),
+      input.legajo ? prisma.studentProfile.findUnique({ where: { legajo: input.legajo }, select: { studentId: true } }) : null,
+    ]);
+    if (byDni) throw DUPLICATE_ERRORS.dni();
+    if (byEmail) throw DUPLICATE_ERRORS.email();
+    if (byLegajo) throw DUPLICATE_ERRORS.legajo();
+
+    let studyPlanId: number | null = null;
+    if (input.role === ROLES.ALUMNO) {
+      const plan = await prisma.studyPlan.findFirst({
+        where: { careerId: input.careerId!, isActive: true, career: { isActive: true } },
+        orderBy: { studyPlanId: "desc" },
+        select: { studyPlanId: true },
+      });
+      if (!plan) {
+        throw new AppError(409, "CAREER_NOT_AVAILABLE", "La carrera elegida no está activa o no tiene un plan de estudios activo");
+      }
+      studyPlanId = plan.studyPlanId;
+    }
+
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+
+    const created = await prisma
+      .$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            role: input.role,
+            dni: input.dni,
+            firstName: input.firstName,
+            lastName: input.lastName,
+            email: input.email,
+            passwordHash,
+            mustChangePassword: true,
+            ...profileFor(input, studyPlanId),
+          },
+          select: { userId: true },
+        });
+        await tx.auditLog.create({
+          data: {
+            userId: actor.userId,
+            action: AUDIT_ACTIONS.USER_CREATED,
+            entity: "USERS",
+            entityId: String(user.userId),
+            details: `Alta de ${input.lastName}, ${input.firstName} (DNI ${input.dni}, ${input.role}${input.legajo ? `, legajo ${input.legajo}` : ""})`,
+            ipAddress: actor.ipAddress,
+          },
+        });
+        return user;
+      })
+      .catch(mapDuplicate);
+
+    return {
+      user: {
+        id: String(created.userId),
+        dni: input.dni,
+        fullName: `${input.lastName}, ${input.firstName}`,
+        email: input.email,
+        role: input.role,
+        legajo: input.legajo,
+        isActive: true,
+        mustChangePassword: true,
+        isLocked: false,
+        lastLoginAt: null,
+        deactivation: null,
+      },
+      temporaryPassword,
     };
   },
 

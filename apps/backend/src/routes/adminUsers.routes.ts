@@ -13,6 +13,17 @@ adminUsersRouter.get("/", async (req: Request, res: Response) => {
   res.status(200).json({ status: "OK", ...data });
 });
 
+/** Opciones del formulario de alta (carreras con plan activo). */
+adminUsersRouter.get("/options", async (_req: Request, res: Response) => {
+  res.status(200).json({ status: "OK", ...(await adminUsersService.creationOptions()) });
+});
+
+/** Alta de un alumno, profesor o administrador con contraseña temporal. */
+adminUsersRouter.post("/", async (req: Request, res: Response) => {
+  const result = await adminUsersService.createUser(req.body, { userId: req.user!.userId, ipAddress: req.ip ?? null });
+  res.status(201).json({ status: "OK", ...result });
+});
+
 /** RF-10: dar de baja o reactivar a un alumno o a un profesor. */
 adminUsersRouter.patch("/:userId/status", async (req: Request, res: Response) => {
   const result = await adminUsersService.setUserStatus(req.params["userId"], req.body, {
