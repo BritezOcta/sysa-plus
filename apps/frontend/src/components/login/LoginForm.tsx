@@ -127,6 +127,14 @@ function LoginForm() {
       <button className={styles.submitButton} type="submit" disabled={submitting}>
         {submitting ? 'Ingresando…' : 'Iniciar sesión'}
       </button>
+
+      <p className={styles.forgot}>
+        ¿Olvidaste tu contraseña? Escribí a{' '}
+        <a href={`mailto:${INSTITUTION_BRAND.SUPPORT_EMAIL}?subject=${encodeURIComponent('SysA+ · Olvidé mi contraseña')}`}>
+          {INSTITUTION_BRAND.SUPPORT_EMAIL}
+        </a>{' '}
+        indicando tu DNI.
+      </p>
     </form>
   )
 }
