@@ -362,6 +362,10 @@ model User {
   lastLoginAt          DateTime?             @map("LAST_LOGIN_AT")
   /// El Administrador restableció la contraseña: el usuario debe cambiarla al iniciar sesión.
   mustChangePassword   Boolean               @default(false, map: "DF_USERS_MUST_CHANGE_PASSWORD") @map("MUST_CHANGE_PASSWORD")
+  /// Última baja (RF-10): motivo, fecha y quién la hizo. Se limpian al reactivar; el historial queda en AUDIT_LOG.
+  deactivationReason   String?               @map("DEACTIVATION_REASON") @db.NVarChar(500)
+  deactivatedAt        DateTime?             @map("DEACTIVATED_AT")
+  deactivatedByUserId  Int?                  @map("DEACTIVATED_BY_USER_ID")
   administratorProfile AdministratorProfile?
   auditLogs            AuditLog[]
   studentProfile       StudentProfile?

@@ -5,7 +5,7 @@ import adminStyles from '../components/admin/AdminPages.module.css'
 import tableStyles from '../components/academic/CurriculumTableView.module.css'
 import modalStyles from '../components/academic/Modals.module.css'
 import { ConfirmActionModal } from '../components/academic/modals'
-import StudentStatusModal from '../components/admin/StudentStatusModal'
+import UserStatusModal from '../components/admin/UserStatusModal'
 import ModalShell from '../components/ui/ModalShell'
 import ToastViewport from '../components/ui/ToastViewport'
 import { useToastNotifications } from '../hooks/useToastNotifications'
@@ -61,12 +61,15 @@ export default function AdminUsersPage() {
     setSavingStatus(true)
     try {
       const res = await adminUsersApi.setStatus(user.id, user.isActive ? 'inactive' : 'active', reason)
+      const who = user.role === 'PROFESOR' ? 'Profesor' : 'Alumno'
       pushToast(
         'success',
-        res.isActive ? 'Alumno reactivado' : 'Alumno dado de baja',
+        res.isActive ? `${who} reactivado` : `${who} dado de baja`,
         res.isActive
           ? `${user.fullName} puede volver a iniciar sesión.`
-          : `${user.fullName} quedó dado de baja. Se cancelaron ${res.cancelledCourses} cursada(s) y ${res.cancelledExams} final(es).`,
+          : user.role === 'PROFESOR'
+            ? `${user.fullName} quedó dado de baja. Conserva sus comisiones: reemplazalo desde "Asignación de docentes".`
+            : `${user.fullName} quedó dado de baja. Se cancelaron ${res.cancelledCourses} cursada(s) y ${res.cancelledExams} final(es).`,
       )
       setChangingStatus(null)
       setReloadKey((k) => k + 1)
@@ -107,7 +110,7 @@ export default function AdminUsersPage() {
             <div>
               <h1>Usuarios</h1>
               <p className={styles.sectionSubtitle}>
-                Buscá alumnos, profesores o administradores y restablecé su contraseña. El usuario recibe una clave temporal y debe cambiarla al iniciar sesión. A los alumnos también podés darlos de baja o reactivarlos.
+                Buscá alumnos, profesores o administradores y restablecé su contraseña. El usuario recibe una clave temporal y debe cambiarla al iniciar sesión. A los alumnos y profesores también podés darlos de baja (con el motivo) o reactivarlos.
               </p>
             </div>
           </div>
@@ -183,9 +186,17 @@ export default function AdminUsersPage() {
                           {u.isLocked && <span className={`${adminStyles.pill} ${adminStyles.pillDanger}`}>Bloqueado</span>}
                           {u.mustChangePassword && <span className={`${adminStyles.pill} ${adminStyles.pillWarn}`}>Clave temporal</span>}
                         </div>
+                        {u.deactivation && (
+                          <div className={adminStyles.muted} style={{ marginTop: 4, maxWidth: 320 }}>
+                            <strong>Motivo:</strong> {u.deactivation.reason}
+                            <br />
+                            {new Date(u.deactivation.at).toLocaleDateString('es-AR')}
+                            {u.deactivation.byName ? ` · por ${u.deactivation.byName}` : ''}
+                          </div>
+                        )}
                       </td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {u.role === 'ALUMNO' && (
+                        {(u.role === 'ALUMNO' || u.role === 'PROFESOR') && (
                           <button type="button" className={adminStyles.reopenBtn} style={{ marginRight: 6 }} onClick={() => setChangingStatus(u)}>
                             {u.isActive ? 'Dar de baja' : 'Reactivar'}
                           </button>
@@ -216,7 +227,7 @@ export default function AdminUsersPage() {
       )}
 
       {changingStatus && (
-        <StudentStatusModal
+        <UserStatusModal
           user={changingStatus}
           submitting={savingStatus}
           onClose={() => setChangingStatus(null)}

@@ -13,9 +13,9 @@ adminUsersRouter.get("/", async (req: Request, res: Response) => {
   res.status(200).json({ status: "OK", ...data });
 });
 
-/** RF-10: dar de baja o reactivar a un alumno. */
+/** RF-10: dar de baja o reactivar a un alumno o a un profesor. */
 adminUsersRouter.patch("/:userId/status", async (req: Request, res: Response) => {
-  const result = await adminUsersService.setStudentStatus(req.params["userId"], req.body, {
+  const result = await adminUsersService.setUserStatus(req.params["userId"], req.body, {
     userId: req.user!.userId,
     ipAddress: req.ip ?? null,
   });

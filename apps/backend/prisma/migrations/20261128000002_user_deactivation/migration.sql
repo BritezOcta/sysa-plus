@@ -1,0 +1,21 @@
+BEGIN TRY
+
+BEGIN TRAN;
+
+-- RF-10: motivo, fecha y autor de la última baja de un usuario (alumno o profesor).
+ALTER TABLE [dbo].[USERS] ADD [DEACTIVATION_REASON] NVARCHAR(500),
+    [DEACTIVATED_AT] DATETIME2,
+    [DEACTIVATED_BY_USER_ID] INT;
+
+COMMIT TRAN;
+
+END TRY
+BEGIN CATCH
+
+IF @@TRANCOUNT > 0
+BEGIN
+    ROLLBACK TRAN;
+END;
+THROW
+
+END CATCH

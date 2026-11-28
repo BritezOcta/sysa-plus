@@ -65,11 +65,21 @@ export const adminUsersService = {
         mustChangePassword: true,
         lockedUntil: true,
         lastLoginAt: true,
+        deactivationReason: true,
+        deactivatedAt: true,
+        deactivatedByUserId: true,
         studentProfile: { select: { legajo: true } },
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       take: MAX_RESULTS,
     });
+
+    // Quién hizo cada baja: una sola consulta para todos los usuarios listados.
+    const actorIds = [...new Set(users.map((u) => u.deactivatedByUserId).filter((id): id is number => id !== null))];
+    const actors = actorIds.length
+      ? await prisma.user.findMany({ where: { userId: { in: actorIds } }, select: { userId: true, firstName: true, lastName: true } })
+      : [];
+    const actorName = new Map(actors.map((a) => [a.userId, `${a.lastName}, ${a.firstName}`]));
 
     const now = new Date();
     return {
@@ -84,6 +94,14 @@ export const adminUsersService = {
         mustChangePassword: u.mustChangePassword,
         isLocked: !!u.lockedUntil && u.lockedUntil > now,
         lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+        deactivation:
+          !u.isActive && u.deactivationReason && u.deactivatedAt
+            ? {
+                reason: u.deactivationReason,
+                at: u.deactivatedAt.toISOString(),
+                byName: u.deactivatedByUserId === null ? null : (actorName.get(u.deactivatedByUserId) ?? null),
+              }
+            : null,
       })),
       limit: MAX_RESULTS,
     };
@@ -133,11 +151,16 @@ export const adminUsersService = {
   },
 
   /**
-   * RF-10: da de baja o reactiva a un alumno. La baja cancela las cursadas que todavía no
-   * empezaron y los finales futuros; las cursadas en curso se conservan. Reactivar no restaura
-   * inscripciones. Cambio, cancelaciones y auditoría se guardan juntos o no se guarda nada.
+   * RF-10: da de baja o reactiva a un alumno o a un profesor. Ninguno de los dos puede iniciar
+   * sesión mientras esté de baja. Guarda el motivo, la fecha y quién hizo la baja (se ven en el
+   * listado); al reactivar se limpian, y el historial completo queda en la auditoría.
+   * - Alumno: la baja cancela las cursadas que todavía no empezaron y los finales futuros; las
+   *   cursadas en curso se conservan. Reactivar no restaura inscripciones.
+   * - Profesor: conserva sus asignaciones a comisiones (la pantalla de asignación lo marca como
+   *   inactivo para que el admin lo reemplace); al reactivarlo recupera todo.
+   * Cambio, cancelaciones y auditoría se guardan juntos o no se guarda nada.
    */
-  async setStudentStatus(rawUserId: unknown, body: unknown, actor: { userId: number; ipAddress: string | null }) {
+  async setUserStatus(rawUserId: unknown, body: unknown, actor: { userId: number; ipAddress: string | null }) {
     const userId = parseUserId(rawUserId);
     const { isActive, reason } = parseStudentStatusInput(body);
     const noChanges = () => new AppError(409, "NO_CHANGES", "No hay cambios para aplicar");
@@ -148,21 +171,23 @@ export const adminUsersService = {
         select: { userId: true, dni: true, firstName: true, lastName: true, role: true, isActive: true },
       });
       if (!user) throw new AppError(404, "USER_NOT_FOUND", "El usuario indicado no existe");
-      if (user.role !== ROLES.ALUMNO) {
-        throw new AppError(409, "NOT_A_STUDENT", "Solo se puede cambiar el estado de un alumno");
+      if (user.role !== ROLES.ALUMNO && user.role !== ROLES.PROFESOR) {
+        throw new AppError(409, "STATUS_NOT_ALLOWED", "Solo se puede dar de baja o reactivar a alumnos y profesores");
       }
       if (user.isActive === isActive) throw noChanges();
 
       // El filtro por el estado actual evita que dos cambios simultáneos se apliquen dos veces.
       const updated = await tx.user.updateMany({
         where: { userId, isActive: !isActive },
-        data: isActive ? { isActive, failedLoginAttempts: 0, lockedUntil: null } : { isActive },
+        data: isActive
+          ? { isActive, failedLoginAttempts: 0, lockedUntil: null, deactivationReason: null, deactivatedAt: null, deactivatedByUserId: null }
+          : { isActive, deactivationReason: reason, deactivatedAt: new Date(), deactivatedByUserId: actor.userId },
       });
       if (updated.count === 0) throw noChanges();
 
       let cancelledCourses = 0;
       let cancelledExams = 0;
-      if (!isActive) {
+      if (!isActive && user.role === ROLES.ALUMNO) {
         const today = todayAsDate();
         // CALL_DATE guarda la hora "de pared" de la mesa en campos UTC: se compara con la hora local en esa misma convención.
         const now = new Date();
@@ -189,15 +214,21 @@ export const adminUsersService = {
       }
 
       const who = `${user.lastName}, ${user.firstName} (DNI ${user.dni})`;
+      const isStudent = user.role === ROLES.ALUMNO;
+      const action = isStudent
+        ? isActive ? AUDIT_ACTIONS.STUDENT_REACTIVATED : AUDIT_ACTIONS.STUDENT_DEACTIVATED
+        : isActive ? AUDIT_ACTIONS.TEACHER_REACTIVATED : AUDIT_ACTIONS.TEACHER_DEACTIVATED;
       await tx.auditLog.create({
         data: {
           userId: actor.userId,
-          action: isActive ? AUDIT_ACTIONS.STUDENT_REACTIVATED : AUDIT_ACTIONS.STUDENT_DEACTIVATED,
+          action,
           entity: "USERS",
           entityId: String(userId),
           details: isActive
             ? `Reactivación de ${who}. Motivo: ${reason}`
-            : `Baja de ${who}. Motivo: ${reason}. Canceladas: ${cancelledCourses} cursada(s), ${cancelledExams} final(es).`,
+            : isStudent
+              ? `Baja de ${who}. Motivo: ${reason}. Canceladas: ${cancelledCourses} cursada(s), ${cancelledExams} final(es).`
+              : `Baja de ${who}. Motivo: ${reason}. Conserva sus asignaciones a comisiones.`,
           ipAddress: actor.ipAddress,
         },
       });
