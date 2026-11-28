@@ -136,11 +136,12 @@ export default function NotificationBell() {
       )}
 
       {/* Portal: la topbar tiene backdrop-filter y encerraría al modal (position: fixed).
-          Se monta en #root para conservar el zoom de accesibilidad. */}
+          Se monta en el contenedor del tema (.sysa-app, sin transform ni filter) para que tome el
+          modo claro/oscuro; está dentro de #root, así conserva el zoom de accesibilidad. */}
       {selected &&
         createPortal(
           <NoticeDetailModal notice={selected} onClose={() => setSelected(null)} />,
-          document.getElementById("root") ?? document.body,
+          document.querySelector(".sysa-app") ?? document.getElementById("root") ?? document.body,
         )}
     </div>
   );

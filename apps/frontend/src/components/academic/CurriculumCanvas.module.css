@@ -981,3 +981,166 @@
     transition: none;
   }
 }
+
+/* ============================================================
+   Modo oscuro (Oferta académica). Solo aplica con el tema oscuro activo; el modo claro queda
+   igual. Se mantienen los colores sólidos (botones, puntos, puertos, interruptores de tipo).
+   ============================================================ */
+:global(.sysa-student[data-theme='dark']) :is(.canvasWrapper, .instructionsStrip, .periodColumn, .cardInactive) {
+  background: var(--sa-surface-2);
+  border-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.canvasToolbar, .bankColumn, .yearGroup, .stickyScrollbar, .subjectCard, .cableMidPill) {
+  background: var(--sa-surface);
+  color: var(--sa-text);
+  border-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) .bankColumn {
+  border-color: rgb(245 158 11 / 55%);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.canvasWrapper, .yearGroup, .subjectCard) {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.canvasToolbar, .periodHeader, .cardMetaFooter, .stickyScrollbar) {
+  border-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.bankHeader h3, .periodHeader h4, .cardTitle, .studentsPillActive) {
+  color: var(--sa-text);
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.toolbarLabel, .simToolbarInfo p, .toggleCablesLabel, .instructionsStrip, .bankHint, .periodHeader span, .emptySlotBox, .anualNotice, .cardMetaFooter, .studentsPillZero, .gripHandle) {
+  color: var(--sa-text-muted);
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.wireTypeBtn, .simQuickBtn, .guideToggleBtn, .hideGuideBtn, .yearAnualAddBtn, .iconActionBtn) {
+  background: var(--sa-surface-2);
+  border-color: var(--sa-border);
+  color: var(--sa-text-muted);
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.wireTypeBtn, .simQuickBtn, .guideToggleBtn, .hideGuideBtn, .yearAnualAddBtn, .iconActionBtn):hover {
+  background: var(--sa-border);
+  border-color: var(--sa-text-muted);
+  color: var(--sa-text);
+}
+
+:global(.sysa-student[data-theme='dark']) .wireTypeBtnActive {
+  background: var(--sa-accent);
+  border-color: var(--sa-accent);
+  color: #ffffff;
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.clearFocusBtn, .guideToggleBtnActive, .slotAddBtn, .cardCode) {
+  background: var(--sa-accent-soft);
+  border-color: rgb(56 189 248 / 40%);
+  color: #7dd3fc;
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.instructionsStrip strong, .yearBadge, .linksCounter, .yearAnualAddBtn:hover) {
+  color: #7dd3fc;
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.instructionsStrip code, .bankSub) {
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .boardViewport {
+  background-color: var(--sa-bg);
+  background-image: radial-gradient(rgb(255 255 255 / 12%) 1.25px, transparent 1.25px);
+}
+
+:global(.sysa-student[data-theme='dark']) .stickyScrollbar::-webkit-scrollbar-track {
+  background: var(--sa-surface-2);
+  border-top-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) .stickyScrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--sa-text-muted);
+  border-color: var(--sa-surface-2);
+}
+
+:global(.sysa-student[data-theme='dark']) .emptySlotBox {
+  border-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) .subjectCard:hover {
+  border-color: var(--sa-text-muted);
+}
+
+:global(.sysa-student[data-theme='dark']) .slotDragOver {
+  border-color: var(--sa-accent) !important;
+  background: var(--sa-accent-soft) !important;
+}
+
+:global(.sysa-student[data-theme='dark']) .cardFocused {
+  background: var(--sa-accent-soft) !important;
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.cardPrereqDirect, .cardPrereqIndirect, .simCard_regularizada) {
+  background: var(--sa-warn-soft) !important;
+}
+
+:global(.sysa-student[data-theme='dark'])
+  :is(.cardUnlockedDirect, .cardUnlockedIndirect, .cardDropTargetOk, .simCard_aprobada) {
+  background: var(--sa-ok-soft) !important;
+}
+
+:global(.sysa-student[data-theme='dark']) .cardDropTargetCycle {
+  background: rgb(244 63 94 / 18%) !important;
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.simPulseBadge, .simUnlockedCursar) {
+  background: var(--sa-ok-soft);
+  border-color: rgb(74 222 128 / 40%);
+  color: var(--sa-ok);
+}
+
+:global(.sysa-student[data-theme='dark']) .simLockedCursar {
+  background: var(--sa-danger-soft);
+  border-color: rgb(248 113 113 / 40%);
+  color: var(--sa-danger);
+}
+
+:global(.sysa-student[data-theme='dark']) .chainRoleBanner {
+  background: var(--sa-warn-soft);
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .anualTag {
+  background: rgb(99 102 241 / 22%);
+  color: #c7d2fe;
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.inactiveTag, .simPill_pendiente) {
+  background: var(--sa-surface-2);
+  border-color: var(--sa-text-muted);
+  color: var(--sa-text-muted);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.cableDeleteBtn, .portIn) {
+  background: var(--sa-surface);
+}
+
+:global(.sysa-student[data-theme='dark']) .cableDeleteBtn {
+  color: var(--sa-danger);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.cableDeleteBtn:hover, .iconDeleteBtn:hover) {
+  background: var(--sa-danger-soft);
+  border-color: rgb(248 113 113 / 40%);
+  color: var(--sa-danger);
+}
+
+:global(.sysa-student[data-theme='dark']) :is(.portOut, .portOutActive) {
+  border-color: var(--sa-surface);
+}

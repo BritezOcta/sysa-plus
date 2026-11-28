@@ -4,7 +4,7 @@
    Todo está limitado al contenedor .sysa-app (alias histórico: .sysa-student), así que NO pisa
    variables.css ni global.css del resto de la app.
    El tema se aplica con <div class="sysa-app" data-theme="light|dark">.
-   El modo oscuro solo existe para el área del alumno (.sysa-student).
+   El modo oscuro aplica a los contenedores con .sysa-student (alumno, profesor y administrador).
    ============================================================ */
 
 .sysa-app,
