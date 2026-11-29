@@ -246,6 +246,7 @@
 .field input[type='text'],
 .field input[type='number'],
 .field input[type='search'],
+.field input[type='email'],
 .field select,
 .field textarea {
   width: 100%;
@@ -967,4 +968,185 @@
   .field textarea {
     transition: none;
   }
+}
+
+/* ============================================================
+   Modo oscuro (admin, profesor y alumno). Solo aplica con el tema oscuro activo;
+   el modo claro queda igual que antes. Los tonos de estado usan las variables del tema.
+   ============================================================ */
+:global(.sysa-student[data-theme='dark']) .backdrop {
+  --modal-bg: var(--sa-surface);
+  --modal-surface: var(--sa-surface-2);
+  --modal-border: var(--sa-border);
+  --modal-border-subtle: var(--sa-border);
+  --modal-text: var(--sa-text);
+  --modal-text-secondary: var(--sa-text-muted);
+  --modal-text-muted: var(--sa-text-muted);
+  --modal-primary: var(--sa-accent);
+  --modal-primary-hover: var(--sa-accent-strong);
+  --modal-danger: var(--sa-danger);
+  --modal-danger-hover: #ef4444;
+  --modal-warning: var(--sa-warn);
+  --modal-warning-hover: #f59e0b;
+}
+
+:global(.sysa-student[data-theme='dark']) .modalCard {
+  box-shadow: 0 16px 40px rgb(0 0 0 / 55%);
+}
+
+:global(.sysa-student[data-theme='dark']) .headerWarning,
+:global(.sysa-student[data-theme='dark']) .warningHero,
+:global(.sysa-student[data-theme='dark']) .unsavedBar {
+  background: var(--sa-warn-soft);
+  border-color: rgb(245 165 36 / 35%);
+}
+
+:global(.sysa-student[data-theme='dark']) .unsavedBar {
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .headerDanger,
+:global(.sysa-student[data-theme='dark']) .dangerHero {
+  background: var(--sa-danger-soft);
+  border-color: rgb(248 113 113 / 35%);
+}
+
+:global(.sysa-student[data-theme='dark']) .closeBtn,
+:global(.sysa-student[data-theme='dark']) .dragPillHint,
+:global(.sysa-student[data-theme='dark']) .miniSearch,
+:global(.sysa-student[data-theme='dark']) .emptyPoolState,
+:global(.sysa-student[data-theme='dark']) .candidateItem,
+:global(.sysa-student[data-theme='dark']) .assignedChip,
+:global(.sysa-student[data-theme='dark']) .secondaryBtn,
+:global(.sysa-student[data-theme='dark']) .cycleNodePill,
+:global(.sysa-student[data-theme='dark']) .filterPill {
+  background: var(--sa-surface-2);
+  color: var(--sa-text);
+}
+
+:global(.sysa-student[data-theme='dark']) .closeBtn:hover,
+:global(.sysa-student[data-theme='dark']) .tinyActionBtn:hover,
+:global(.sysa-student[data-theme='dark']) .secondaryBtn:hover:not(:disabled),
+:global(.sysa-student[data-theme='dark']) .filterPill:hover {
+  background: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) .field input[type='text'],
+:global(.sysa-student[data-theme='dark']) .field input[type='number'],
+:global(.sysa-student[data-theme='dark']) .field input[type='search'],
+:global(.sysa-student[data-theme='dark']) .field input[type='email'],
+:global(.sysa-student[data-theme='dark']) .field select,
+:global(.sysa-student[data-theme='dark']) .field textarea {
+  background: var(--sa-surface-2);
+  color: var(--sa-text);
+  border-color: var(--sa-border);
+}
+
+:global(.sysa-student[data-theme='dark']) .inputError {
+  background: var(--sa-danger-soft) !important;
+}
+
+:global(.sysa-student[data-theme='dark']) .errorBanner,
+:global(.sysa-student[data-theme='dark']) .dangerIconCircle {
+  background: var(--sa-danger-soft);
+  border-color: rgb(248 113 113 / 35%);
+  color: var(--sa-danger);
+}
+
+:global(.sysa-student[data-theme='dark']) .warningIconCircle,
+:global(.sysa-student[data-theme='dark']) .studentCountHighlight,
+:global(.sysa-student[data-theme='dark']) .tinyAmberActive {
+  background: var(--sa-warn-soft);
+  border-color: rgb(245 165 36 / 45%);
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .candidateItem:hover {
+  border-color: var(--sa-text-muted);
+}
+
+:global(.sysa-student[data-theme='dark']) .candidateAssigned,
+:global(.sysa-student[data-theme='dark']) .tinyBlueActive {
+  background: var(--sa-accent-soft);
+  border-color: var(--sa-accent);
+  color: var(--sa-text);
+}
+
+:global(.sysa-student[data-theme='dark']) .candidateCode {
+  color: #7dd3fc;
+}
+
+:global(.sysa-student[data-theme='dark']) .tinyGreenActive {
+  background: var(--sa-ok-soft);
+  border-color: var(--sa-ok);
+  color: var(--sa-ok);
+}
+
+:global(.sysa-student[data-theme='dark']) .bucketAmber {
+  background: var(--sa-warn-soft);
+  border-color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .bucketBlue {
+  background: var(--sa-accent-soft);
+  border-color: var(--sa-accent);
+}
+
+:global(.sysa-student[data-theme='dark']) .bucketGreen {
+  background: var(--sa-ok-soft);
+  border-color: var(--sa-ok);
+}
+
+:global(.sysa-student[data-theme='dark']) .dropBucketHeader span {
+  background: rgb(255 255 255 / 8%);
+}
+
+:global(.sysa-student[data-theme='dark']) .assignedChip button:hover {
+  background: var(--sa-danger-soft);
+}
+
+:global(.sysa-student[data-theme='dark']) .cycleChainBox {
+  background: rgb(244 63 94 / 12%);
+  border-color: rgb(244 63 94 / 40%);
+}
+
+:global(.sysa-student[data-theme='dark']) .cycleNodeConflict {
+  background: rgb(244 63 94 / 18%);
+  border-color: #fb7185;
+}
+
+:global(.sysa-student[data-theme='dark']) .cycleNodePill strong,
+:global(.sysa-student[data-theme='dark']) .cycleArrow {
+  color: #fda4af;
+}
+
+:global(.sysa-student[data-theme='dark']) .drawerPanel {
+  background: var(--sa-surface);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 50%);
+}
+
+:global(.sysa-student[data-theme='dark']) .auditBadge,
+:global(.sysa-student[data-theme='dark']) .audit_REUBICACION {
+  background: var(--sa-accent-soft);
+  color: #7dd3fc;
+}
+
+:global(.sysa-student[data-theme='dark']) .audit_ALTA {
+  background: var(--sa-ok-soft);
+  color: var(--sa-ok);
+}
+
+:global(.sysa-student[data-theme='dark']) .audit_BAJA {
+  background: var(--sa-danger-soft);
+  color: var(--sa-danger);
+}
+
+:global(.sysa-student[data-theme='dark']) .audit_INACTIVACION {
+  background: var(--sa-warn-soft);
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .audit_CORRELATIVIDAD {
+  background: rgb(139 92 246 / 20%);
+  color: #c4b5fd;
 }

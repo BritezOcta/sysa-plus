@@ -55,7 +55,8 @@ export default function SubjectCommissionsCard({
         <ul className={styles.commissionList}>
           {subject.commissions.map((commission) => {
             const cancelled = commission.status === 'CANCELADA'
-            const hasTitular = commission.teachers.some((t) => t.role === 'TITULAR')
+            // Un titular dado de baja no cuenta: la comisión queda pendiente hasta que se lo reemplace.
+            const hasTitular = commission.teachers.some((t) => t.role === 'TITULAR' && t.isActive)
             return (
               <li key={commission.id} className={`${styles.commissionRow} ${cancelled ? styles.commissionCancelled : ''}`}>
                 <div className={styles.commissionMeta}>

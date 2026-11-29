@@ -5,7 +5,8 @@ import adminStyles from '../components/admin/AdminPages.module.css'
 import tableStyles from '../components/academic/CurriculumTableView.module.css'
 import modalStyles from '../components/academic/Modals.module.css'
 import { ConfirmActionModal } from '../components/academic/modals'
-import StudentStatusModal from '../components/admin/StudentStatusModal'
+import CreateUserModal from '../components/admin/CreateUserModal'
+import UserStatusModal from '../components/admin/UserStatusModal'
 import ModalShell from '../components/ui/ModalShell'
 import ToastViewport from '../components/ui/ToastViewport'
 import { useToastNotifications } from '../hooks/useToastNotifications'
@@ -29,7 +30,8 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<AdminUserRow | null>(null)
-  const [result, setResult] = useState<{ temporaryPassword: string; fullName: string; dni: string } | null>(null)
+  const [result, setResult] = useState<{ temporaryPassword: string; fullName: string; dni: string; created?: boolean } | null>(null)
+  const [creatingUser, setCreatingUser] = useState(false)
   const [copied, setCopied] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const { toasts, pushToast, dismissToast } = useToastNotifications()
@@ -61,12 +63,15 @@ export default function AdminUsersPage() {
     setSavingStatus(true)
     try {
       const res = await adminUsersApi.setStatus(user.id, user.isActive ? 'inactive' : 'active', reason)
+      const who = user.role === 'PROFESOR' ? 'Profesor' : 'Alumno'
       pushToast(
         'success',
-        res.isActive ? 'Alumno reactivado' : 'Alumno dado de baja',
+        res.isActive ? `${who} reactivado` : `${who} dado de baja`,
         res.isActive
           ? `${user.fullName} puede volver a iniciar sesión.`
-          : `${user.fullName} quedó dado de baja. Se cancelaron ${res.cancelledCourses} cursada(s) y ${res.cancelledExams} final(es).`,
+          : user.role === 'PROFESOR'
+            ? `${user.fullName} quedó dado de baja. Conserva sus comisiones: reemplazalo desde "Asignación de docentes".`
+            : `${user.fullName} quedó dado de baja. Se cancelaron ${res.cancelledCourses} cursada(s) y ${res.cancelledExams} final(es).`,
       )
       setChangingStatus(null)
       setReloadKey((k) => k + 1)
@@ -107,9 +112,12 @@ export default function AdminUsersPage() {
             <div>
               <h1>Usuarios</h1>
               <p className={styles.sectionSubtitle}>
-                Buscá alumnos, profesores o administradores y restablecé su contraseña. El usuario recibe una clave temporal y debe cambiarla al iniciar sesión. A los alumnos también podés darlos de baja o reactivarlos.
+                Buscá alumnos, profesores o administradores y restablecé su contraseña. El usuario recibe una clave temporal y debe cambiarla al iniciar sesión. A los alumnos y profesores también podés darlos de baja (con el motivo) o reactivarlos.
               </p>
             </div>
+            <button type="button" className={modalStyles.primaryBtn} onClick={() => setCreatingUser(true)}>
+              Nuevo usuario
+            </button>
           </div>
         </section>
 
@@ -183,9 +191,17 @@ export default function AdminUsersPage() {
                           {u.isLocked && <span className={`${adminStyles.pill} ${adminStyles.pillDanger}`}>Bloqueado</span>}
                           {u.mustChangePassword && <span className={`${adminStyles.pill} ${adminStyles.pillWarn}`}>Clave temporal</span>}
                         </div>
+                        {u.deactivation && (
+                          <div className={adminStyles.muted} style={{ marginTop: 4, maxWidth: 320 }}>
+                            <strong>Motivo:</strong> {u.deactivation.reason}
+                            <br />
+                            {new Date(u.deactivation.at).toLocaleDateString('es-AR')}
+                            {u.deactivation.byName ? ` · por ${u.deactivation.byName}` : ''}
+                          </div>
+                        )}
                       </td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {u.role === 'ALUMNO' && (
+                        {(u.role === 'ALUMNO' || u.role === 'PROFESOR') && (
                           <button type="button" className={adminStyles.reopenBtn} style={{ marginRight: 6 }} onClick={() => setChangingStatus(u)}>
                             {u.isActive ? 'Dar de baja' : 'Reactivar'}
                           </button>
@@ -216,7 +232,7 @@ export default function AdminUsersPage() {
       )}
 
       {changingStatus && (
-        <StudentStatusModal
+        <UserStatusModal
           user={changingStatus}
           submitting={savingStatus}
           onClose={() => setChangingStatus(null)}
@@ -224,10 +240,23 @@ export default function AdminUsersPage() {
         />
       )}
 
+      {creatingUser && (
+        <CreateUserModal
+          onClose={() => setCreatingUser(false)}
+          onCreated={(user, temporaryPassword) => {
+            setCreatingUser(false)
+            setCopied(false)
+            setResult({ temporaryPassword, fullName: user.fullName, dni: user.dni, created: true })
+            pushToast('success', 'Usuario creado', `${user.fullName} ya puede iniciar sesión con la contraseña temporal.`)
+            setReloadKey((k) => k + 1)
+          }}
+        />
+      )}
+
       {result && (
         <ModalShell
           titleId="temp-password-title"
-          title="Contraseña temporal generada"
+          title={result.created ? 'Usuario creado' : 'Contraseña temporal generada'}
           subtitle={`${result.fullName} · DNI ${result.dni}`}
           closeAriaLabel="Cerrar"
           onRequestClose={() => setResult(null)}

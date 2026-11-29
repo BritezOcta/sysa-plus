@@ -35,7 +35,8 @@ function normalize(text: string): string {
 
 /** Comisión sin titular: es lo que el administrador tiene que resolver primero. */
 export function needsTitular(commission: CommissionWithTeachers): boolean {
-  return commission.status !== 'CANCELADA' && !commission.teachers.some((t) => t.role === 'TITULAR')
+  // Un titular dado de baja no cuenta: la comisión queda pendiente hasta que se lo reemplace.
+  return commission.status !== 'CANCELADA' && !commission.teachers.some((t) => t.role === 'TITULAR' && t.isActive)
 }
 
 /** RF-03: estado y acciones de la pantalla de asignación de docentes. */

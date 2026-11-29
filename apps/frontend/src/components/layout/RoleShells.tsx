@@ -8,7 +8,7 @@ import { AppShell } from "./AppShell";
 import type { NavGroup, NavItem } from "./navTypes";
 import { ADMIN_HOME, ADMIN_NAV_GROUPS, TEACHER_HOME, TEACHER_NAV_GROUPS } from "./roleNav";
 
-/** Marco de Administrador o Profesor: siempre en modo claro. */
+/** Marco de Administrador o Profesor, con modo claro y oscuro (la preferencia se guarda en el navegador). */
 function StaffShell({ navGroups, homeItem, crumbRoot }: { navGroups: NavGroup[]; homeItem: NavItem; crumbRoot: string }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -24,7 +24,7 @@ function StaffShell({ navGroups, homeItem, crumbRoot }: { navGroups: NavGroup[];
       navGroups={navGroups}
       homeItem={homeItem}
       crumbRoot={crumbRoot}
-      allowDarkMode={false}
+      allowDarkMode
       user={{ name: getUserFullName(user), meta: ROLE_LABELS[user.role], initials: getUserInitials(user) }}
       onLogout={() => void handleLogout()}
       topbarExtra={<NotificationBell />}

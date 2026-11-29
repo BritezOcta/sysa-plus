@@ -168,10 +168,50 @@ test("RF-10: baja y reactivación de alumnos", async (t) => {
       assert.equal((await login()).status, 200);
     });
 
-    await t.test("no aplica a profesores ni a usuarios inexistentes, y exige motivo", async () => {
-      const prof = await setStatus(teacher.userId, { status: "inactive", reason: "x" });
-      assert.equal(prof.status, 409);
-      assert.equal(prof.data.code, "NOT_A_STUDENT");
+    await t.test("baja de un profesor: no ingresa, conserva sus comisiones y el listado muestra el motivo", async () => {
+      await prisma.user.update({ where: { userId: teacher.userId }, data: { passwordHash: await bcrypt.hash(PASSWORD, 4) } });
+      const offering = await prisma.courseEnrollment.findUniqueOrThrow({ where: { courseEnrollmentId: inProgress.courseEnrollmentId } });
+      const teacherProfile = await prisma.teacherProfile.findUniqueOrThrow({ where: { userId: teacher.userId } });
+      await prisma.teacherAssignment.create({ data: { teacherId: teacherProfile.teacherId, courseOfferingId: offering.courseOfferingId } });
+      const teacherLogin = async () => {
+        const response = await fetch(`${base}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dni: teacher.dni, password: PASSWORD }),
+        });
+        return { status: response.status, data: (await response.json()) as { code?: string } };
+      };
+      const listTeachers = async () => {
+        const response = await fetch(`${base}/admin/users?role=PROFESOR`, { headers: { cookie: adminCookie } });
+        type Row = { id: string; isActive: boolean; deactivation: { reason: string; at: string; byName: string | null } | null };
+        return ((await response.json()) as { users: Row[] }).users.find((u) => u.id === String(teacher.userId))!;
+      };
+
+      const res = await setStatus(teacher.userId, { status: "inactive", reason: "Licencia sin goce" });
+      assert.equal(res.status, 200, JSON.stringify(res.data));
+      assert.equal((await teacherLogin()).data.code, "ACCOUNT_INACTIVE");
+      assert.equal(await prisma.teacherAssignment.count({ where: { teacherId: teacherProfile.teacherId } }), 1, "conserva la asignación");
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "TEACHER_DEACTIVATED" } });
+      assert.match(audit.details ?? "", /Licencia sin goce/);
+
+      const row = await listTeachers();
+      assert.equal(row.isActive, false);
+      assert.equal(row.deactivation?.reason, "Licencia sin goce");
+      assert.equal(row.deactivation?.byName, "Admin, Ada");
+      assert.ok(row.deactivation?.at);
+
+      assert.equal((await setStatus(teacher.userId, { status: "active", reason: "Vuelve" })).status, 200);
+      assert.equal((await listTeachers()).deactivation, null);
+      assert.equal((await teacherLogin()).status, 200);
+    });
+
+    await t.test("no aplica a administradores ni a usuarios inexistentes, y exige motivo", async () => {
+      const otherAdmin = await prisma.user.create({
+        data: { dni: "92000009", email: "admin2@example.test", passwordHash: "unused", firstName: "Otro", lastName: "Admin", role: "ADMINISTRADOR", administratorProfile: { create: {} } },
+      });
+      const adminRes = await setStatus(otherAdmin.userId, { status: "inactive", reason: "x" });
+      assert.equal(adminRes.status, 409);
+      assert.equal(adminRes.data.code, "STATUS_NOT_ALLOWED");
       const missing = await setStatus(999999, { status: "inactive", reason: "x" });
       assert.equal(missing.status, 404);
       assert.equal(missing.data.code, "USER_NOT_FOUND");
@@ -188,6 +228,9 @@ test("RF-10: baja y reactivación de alumnos", async (t) => {
       };
       assert.deepEqual(await get("inactive"), [String(student.userId)]);
       assert.deepEqual(await get("active"), []);
+      const response = await fetch(`${base}/admin/users?role=ALUMNO&status=inactive`, { headers: { cookie: adminCookie } });
+      const [row] = ((await response.json()) as { users: { deactivation: { reason: string } | null }[] }).users;
+      assert.equal(row?.deactivation?.reason, "Abandono");
     });
   } finally {
     server.close();

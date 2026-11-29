@@ -424,3 +424,26 @@
     transition: none;
   }
 }
+
+/* Modo oscuro: etiquetas de tipo de correlatividad (el modo claro queda igual). */
+:global(.sysa-student[data-theme='dark']) .corrPill button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+:global(.sysa-student[data-theme='dark']) .pill_regularizada_cursar {
+  background: var(--sa-warn-soft);
+  border-color: rgb(245 158 11 / 55%);
+  color: var(--sa-warn);
+}
+
+:global(.sysa-student[data-theme='dark']) .pill_aprobada_cursar {
+  background: var(--sa-accent-soft);
+  border-color: rgb(56 189 248 / 50%);
+  color: #7dd3fc;
+}
+
+:global(.sysa-student[data-theme='dark']) .pill_aprobada_rendir {
+  background: var(--sa-ok-soft);
+  border-color: rgb(52 211 153 / 50%);
+  color: var(--sa-ok);
+}
