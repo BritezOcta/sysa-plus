@@ -54,23 +54,21 @@ function Shell({
   onToggleTheme,
 }: AppShellProps & { theme: "light" | "dark"; onToggleTheme?: () => void }) {
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
+  // El menú móvil queda abierto solo en la ruta donde se abrió: al navegar se cierra solo.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
+  const setOpen = (next: boolean) => setOpenAt(next ? pathname : null);
   const [a11yOpen, setA11yOpen] = useState(false);
 
   const allItems = navGroups.flatMap((g) => g.items);
   const normalized = pathname.replace(/\/$/, "") || homeItem.to;
   const current = allItems.find((i) => i.to === normalized) ?? homeItem;
 
-  // Cerrar el menú móvil al navegar
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
   // Cerrar con Escape
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") setOpenAt(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

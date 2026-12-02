@@ -77,6 +77,7 @@ export default function TeacherAttendancePage() {
           const validId = list.some((c) => c.id === fromUrl)
             ? fromUrl!
             : list[0].id;
+          beginAttendanceLoad();
           setSelectedCommissionId(validId);
         }
       } catch (err) {
@@ -94,42 +95,47 @@ export default function TeacherAttendancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function loadAttendance(commissionId: string, date: string) {
-    if (!commissionId || !date) return;
+  /** Estado de "cargando" y mensajes limpios antes de pedir la asistencia de otra comisión o fecha. */
+  function beginAttendanceLoad() {
     setIsLoadingAttendance(true);
     setError(null);
     setSuccessMessage(null);
     setConfirmOverwrite(false);
+  }
 
-    try {
-      const data = await teacherApi.getAttendance(commissionId, date);
-      setAttendanceData(data);
-      setTopic(data.existingSession?.topic ?? "");
+  /** Pide la asistencia y la aplica cuando llega la respuesta (no cambia estado antes). */
+  function fetchAttendance(commissionId: string, date: string) {
+    return teacherApi
+      .getAttendance(commissionId, date)
+      .then((data) => {
+        setAttendanceData(data);
+        setTopic(data.existingSession?.topic ?? "");
 
-      const initialStatuses: Record<string, AttendanceStatus | ""> = {};
-      for (const student of data.students) {
-        initialStatuses[student.enrollmentId] = student.currentStatus;
-      }
-      setStatuses(initialStatuses);
-    } catch (err) {
-      setAttendanceData(null);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo cargar la asistencia de la comisión.",
-      );
-    } finally {
-      setIsLoadingAttendance(false);
-    }
+        const initialStatuses: Record<string, AttendanceStatus | ""> = {};
+        for (const student of data.students) {
+          initialStatuses[student.enrollmentId] = student.currentStatus;
+        }
+        setStatuses(initialStatuses);
+      })
+      .catch((err: unknown) => {
+        setAttendanceData(null);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar la asistencia de la comisión.",
+        );
+      })
+      .finally(() => setIsLoadingAttendance(false));
   }
 
   useEffect(() => {
     if (selectedCommissionId && selectedDate) {
-      void loadAttendance(selectedCommissionId, selectedDate);
+      void fetchAttendance(selectedCommissionId, selectedDate);
     }
   }, [selectedCommissionId, selectedDate]);
 
   function handleCommissionChange(newId: string) {
+    beginAttendanceLoad();
     setSelectedCommissionId(newId);
     setSearchParams({ comision: newId });
   }
@@ -190,7 +196,9 @@ export default function TeacherAttendancePage() {
       setSuccessMessage(
         `Asistencia del ${res.date} guardada correctamente (${res.updatedStudents} alumnos actualizados).`,
       );
-      await loadAttendance(selectedCommissionId, selectedDate);
+      // Se recarga sin limpiar mensajes, así el docente ve la confirmación del guardado.
+      setConfirmOverwrite(false);
+      await fetchAttendance(selectedCommissionId, selectedDate);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al guardar la asistencia.",
@@ -237,7 +245,10 @@ export default function TeacherAttendancePage() {
             value={selectedDate}
             min={attendanceData?.commission.periodStart}
             max={attendanceData?.commission.periodEnd}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => {
+              beginAttendanceLoad();
+              setSelectedDate(e.target.value);
+            }}
             className={styles.input}
           />
         </div>

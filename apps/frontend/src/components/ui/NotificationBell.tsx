@@ -15,18 +15,16 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [selected, setSelected] = useState<NotificationItem | null>(null);
 
-  async function load() {
-    try {
-      const data = await notificationsApi.getMyNotifications();
-      setItems(data.notifications);
-      setUnreadCount(data.unreadCount);
-    } catch {
-      // Silencioso en la campanita
-    }
-  }
-
   useEffect(() => {
-    void load();
+    notificationsApi
+      .getMyNotifications()
+      .then((data) => {
+        setItems(data.notifications);
+        setUnreadCount(data.unreadCount);
+      })
+      .catch(() => {
+        // Silencioso en la campanita
+      });
   }, []);
 
   async function handleClickItem(item: NotificationItem) {
