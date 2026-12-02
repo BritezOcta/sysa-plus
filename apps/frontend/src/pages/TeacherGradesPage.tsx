@@ -194,17 +194,17 @@ export default function TeacherGradesPage() {
   const activeExamCall =
     examCalls.find((c) => c.id === selectedExamCallId) ?? null;
 
-  useEffect(() => {
-    if (!activeAssessment) {
-      setDraftScores({});
-      return;
-    }
+  // Al cambiar la evaluación activa, el borrador toma sus notas cargadas (patrón de React para
+  // ajustar estado ante un cambio de props/datos, sin un efecto extra).
+  const [draftSource, setDraftSource] = useState(activeAssessment);
+  if (draftSource !== activeAssessment) {
+    setDraftSource(activeAssessment);
     const map: Record<string, string> = {};
-    for (const g of activeAssessment.grades) {
+    for (const g of activeAssessment?.grades ?? []) {
       map[g.enrollmentId] = String(g.score);
     }
     setDraftScores(map);
-  }, [activeAssessment]);
+  }
 
   function handleCommissionChange(newId: string) {
     setSelectedCommissionId(newId);
