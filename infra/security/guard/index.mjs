@@ -137,6 +137,13 @@ async function tick() {
 }
 
 await loadBans();
+// Solo se juzga la actividad nueva: al reiniciar no se re-cuentan eventos viejos
+// del log (si no, un reinicio del stack podría banear IPs por hechos pasados).
+try {
+  offset = existsSync(LOG_FILE) ? statSync(LOG_FILE).size : 0;
+} catch {
+  offset = 0;
+}
 logGuard("GUARD_STARTED", {
   windowMinutes: WINDOW_MS / 60_000,
   threshold: THRESHOLD,

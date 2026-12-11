@@ -60,6 +60,25 @@ Con el perfil de seguridad:
 - Grafana: <http://localhost:3001> (`admin` / `sysaplus` por defecto, ver `.env`).
 - Estado de alarmas: <http://localhost:9099/alerts>.
 
+### Cómo probar el dashboard
+
+1. Abrir <http://localhost:3001> y entrar con el usuario/contraseña de `.env`
+   (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`).
+2. Ir a **Dashboards → SysA+ → SysA+ · Seguridad y operación**.
+3. Generar actividad mientras el panel está abierto (rango: últimas 6 h):
+   - navegar la app en <http://localhost:5173>: alimenta "Requests por minuto";
+   - fallar el login a propósito: alimenta "Eventos de seguridad por tipo";
+   - probar un ataque: <http://localhost:5173/api/health?q=' OR 1=1--> devuelve
+     403 y aparece en "Bloqueos del WAF" y en los logs del WAF.
+4. Ver el estado de las reglas en <http://localhost:9099/alerts> (`ok` / `firing`).
+
+Si todas las requests empiezan a devolver 403, el guard baneó tu IP (por ejemplo,
+por muchas pruebas de fuerza bruta). Se limpia sin reiniciar:
+
+```bash
+docker exec sysaplus-guard sh -c 'printf "{}" > /blocklist/blocklist.json'
+```
+
 ## 4. Cómo verificar que es real
 
 ```bash
