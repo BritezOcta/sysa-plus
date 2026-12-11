@@ -10,6 +10,18 @@
 # ==============================================================
 
 services:
+  # El WAF corre como usuario nginx (no root): necesita su propio directorio en el
+  # volumen compartido. Este init lo crea con el dueño correcto una sola vez.
+  security-logs-init:
+    image: alpine:3.21
+    container_name: sysaplus-logs-init
+    restart: "no"
+    command: ["sh", "-c", "mkdir -p /logs/waf && chown 101:101 /logs/waf && chmod 755 /logs/waf"]
+    volumes:
+      - security-logs:/logs
+    networks:
+      - sysaplus-net
+
   # --- WAF: inspecciona cada request con OWASP Core Rule Set ---
   waf:
     image: owasp/modsecurity-crs:4.31.0-nginx-202612100312
@@ -25,18 +37,22 @@ services:
       BLOCKING_PARANOIA: "1"
       ANOMALY_INBOUND: "5"
       # Solo se auditan transacciones relevantes (bloqueos), para no llenar el disco.
-      MODSEC_AUDIT_LOG: "/var/log/sysaplus/modsec_audit.log"
+      MODSEC_AUDIT_ENGINE: "RelevantOnly"
+      MODSEC_AUDIT_LOG: "/var/log/sysaplus/waf/modsec_audit.log"
       MODSEC_AUDIT_LOG_FORMAT: "JSON"
-      MODSEC_AUDIT_LOG_TYPE: "RelevantOnly"
-      ACCESSLOG: "/var/log/sysaplus/waf_access.log"
-      ERRORLOG: "/var/log/sysaplus/waf_error.log"
+      MODSEC_AUDIT_LOG_TYPE: "Serial"
+      ACCESSLOG: "/var/log/sysaplus/waf/waf_access.log"
+      ERRORLOG: "/var/log/sysaplus/waf/waf_error.log"
     ports:
       - "80:8080"
       - "${FRONTEND_PORT:-5173}:8080"
     volumes:
       - security-logs:/var/log/sysaplus
     depends_on:
-      - frontend
+      frontend:
+        condition: service_started
+      security-logs-init:
+        condition: service_completed_successfully
     networks:
       - sysaplus-net
 

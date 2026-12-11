@@ -27,12 +27,17 @@ scrape_configs:
         labels:
           job: waf
           service: sysaplus
-          __path__: /var/log/sysaplus/modsec_audit.log
+          __path__: /var/log/sysaplus/waf/modsec_audit.log
       - targets: [localhost]
         labels:
-          job: waf
+          job: waf-access
           service: sysaplus
-          __path__: /var/log/sysaplus/waf_error.log
+          __path__: /var/log/sysaplus/waf/waf_access.log
+      - targets: [localhost]
+        labels:
+          job: waf-error
+          service: sysaplus
+          __path__: /var/log/sysaplus/waf/waf_error.log
       - targets: [localhost]
         labels:
           job: guard
