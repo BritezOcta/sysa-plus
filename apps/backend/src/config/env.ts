@@ -42,6 +42,14 @@ export const env = {
 
   // RF-11 · Certificados: URL pública del frontend a la que apunta el QR de validación.
   PUBLIC_APP_URL: (process.env.PUBLIC_APP_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
+
+  // Seguridad (ver docs/seguridad.md): observabilidad y controles locales.
+  // Directorio donde se escriben los logs JSON. Vacío en desarrollo: solo consola.
+  LOG_DIR: process.env.LOG_DIR ?? "",
+  // Lista de IPs bloqueadas por security-guard (JSON). Vacío = sin bloqueo por lista.
+  SECURITY_BLOCKLIST_FILE: process.env.SECURITY_BLOCKLIST_FILE ?? "",
+  // Keyring de claves JWT que mantiene secrets-rotator. Vacío = se usa JWT_SECRET.
+  JWT_KEYS_FILE: process.env.JWT_KEYS_FILE ?? "",
 } as const;
 
 export const isProduction = env.NODE_ENV === "production";

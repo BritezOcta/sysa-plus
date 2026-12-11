@@ -1,0 +1,45 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # Todos los logs viven en el volumen compartido "security-logs".
+  - job_name: sysaplus
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: backend
+          service: sysaplus
+          __path__: /var/log/sysaplus/backend.log
+      - targets: [localhost]
+        labels:
+          job: nginx
+          service: sysaplus
+          __path__: /var/log/sysaplus/access.log
+      - targets: [localhost]
+        labels:
+          job: waf
+          service: sysaplus
+          __path__: /var/log/sysaplus/modsec_audit.log
+      - targets: [localhost]
+        labels:
+          job: waf
+          service: sysaplus
+          __path__: /var/log/sysaplus/waf_error.log
+      - targets: [localhost]
+        labels:
+          job: guard
+          service: sysaplus
+          __path__: /var/log/sysaplus/guard.log
+      - targets: [localhost]
+        labels:
+          job: rotator
+          service: sysaplus
+          __path__: /var/log/sysaplus/rotator.log

@@ -12,6 +12,14 @@
     "carga:limpiar": "docker exec -e CARGA_SOLO_BORRAR=1 sysaplus-backend pnpm db:seed:carga",
     "carga:normal": "docker compose run --rm --no-deps k6 run --summary-export /resultados/uso-normal.json /scripts/uso-normal.js",
     "carga:pico": "docker compose run --rm --no-deps k6 run --summary-export /resultados/pico-inscripcion.json /scripts/pico-inscripcion.js",
-    "carga:login": "docker compose run --rm --no-deps k6 run --summary-export /resultados/login-masivo.json /scripts/login-masivo.js"
+    "carga:login": "docker compose run --rm --no-deps k6 run --summary-export /resultados/login-masivo.json /scripts/login-masivo.js",
+    "seguridad:up": "docker compose -f docker-compose.yml -f infra/security/compose.security.yml up -d --build",
+    "seguridad:down": "docker compose -f docker-compose.yml -f infra/security/compose.security.yml down",
+    "seguridad:logs": "docker compose -f docker-compose.yml -f infra/security/compose.security.yml logs -f",
+    "seguridad:ataques": "node security/attacks/attack-suite.mjs",
+    "seguridad:smoke": "node scripts/smoke.mjs",
+    "seguridad:review": "node scripts/static-review.mjs --fail-on high",
+    "seguridad:rotate-db": "node scripts/rotate-db-password.mjs",
+    "deploy": "node scripts/deploy.mjs"
   }
 }

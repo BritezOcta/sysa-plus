@@ -27,6 +27,9 @@ FROM nginx:alpine AS runner
 # Copiar configuración de Nginx con soporte para SPA y proxy de /api
 COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
+# Directorio de logs JSON (lo comparte un volumen con Promtail y security-guard)
+RUN mkdir -p /var/log/sysaplus
+
 # Copiar archivos estáticos compilados
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
 

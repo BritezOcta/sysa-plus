@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_git:
+        description: "Omitir rollback por git (recomendado en el runner)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Desplegar en producción (local)
+    # Runner self-hosted registrado en la máquina donde corre el stack.
+    # Ver docs/seguridad.md para registrarlo.
+    runs-on: [self-hosted, sysaplus]
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy con verificación
+        env:
+          BASE_URL: http://localhost:5173
+        run: node scripts/deploy.mjs ${{ inputs.skip_git && '--skip-git' || '' }}

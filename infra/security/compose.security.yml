@@ -1,0 +1,186 @@
+# ==============================================================
+# SysA+ · Perfil de seguridad local (sin costos, sin nube)
+#
+# Uso:
+#   docker compose -f docker-compose.yml -f infra/security/compose.security.yml up -d --build
+#
+# Agrega: WAF (ModSecurity + OWASP CRS), guard de IPs, rotador de secretos,
+# Loki + Promtail + Grafana + motor de alertas. El frontend deja de publicar
+# puertos: la única entrada es el WAF. Ver docs/seguridad.md.
+# ==============================================================
+
+services:
+  # --- WAF: inspecciona cada request con OWASP Core Rule Set ---
+  waf:
+    image: owasp/modsecurity-crs:4.31.0-nginx-202612100312
+    container_name: sysaplus-waf
+    restart: unless-stopped
+    environment:
+      BACKEND: "http://frontend:80"
+      SERVER_NAME: "localhost"
+      PORT: "8080"
+      # Modo bloqueo con paranoia 1 (el nivel recomendado para producción).
+      MODSEC_RULE_ENGINE: "On"
+      PARANOIA: "1"
+      BLOCKING_PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      # Solo se auditan transacciones relevantes (bloqueos), para no llenar el disco.
+      MODSEC_AUDIT_LOG: "/var/log/sysaplus/modsec_audit.log"
+      MODSEC_AUDIT_LOG_FORMAT: "JSON"
+      MODSEC_AUDIT_LOG_TYPE: "RelevantOnly"
+      ACCESSLOG: "/var/log/sysaplus/waf_access.log"
+      ERRORLOG: "/var/log/sysaplus/waf_error.log"
+    ports:
+      - "80:8080"
+      - "${FRONTEND_PORT:-5173}:8080"
+    volumes:
+      - security-logs:/var/log/sysaplus
+    depends_on:
+      - frontend
+    networks:
+      - sysaplus-net
+
+  # El frontend ya no publica puertos: se llega solo a través del WAF.
+  frontend:
+    ports: !reset []
+    expose:
+      - "80"
+    volumes:
+      - security-logs:/var/log/sysaplus
+
+  # --- Backend: logs JSON, lista de IPs bloqueadas y keyring JWT ---
+  backend:
+    environment:
+      LOG_DIR: /var/log/sysaplus
+      SECURITY_BLOCKLIST_FILE: /blocklist/blocklist.json
+      JWT_KEYS_FILE: /secrets/jwt-keys.json
+    volumes:
+      - security-logs:/var/log/sysaplus
+      - blocklist:/blocklist
+      - secrets:/secrets
+    depends_on:
+      secrets-rotator:
+        condition: service_healthy
+
+  # --- Guard: banea IPs con abuso sostenido (escaneos, fuerza bruta) ---
+  security-guard:
+    build:
+      context: ./infra/security/guard
+    container_name: sysaplus-guard
+    restart: unless-stopped
+    environment:
+      LOG_DIR: /var/log/sysaplus
+      BLOCKLIST_FILE: /blocklist/blocklist.json
+      BAN_WINDOW_MINUTES: "${BAN_WINDOW_MINUTES:-10}"
+      BAN_THRESHOLD: "${BAN_THRESHOLD:-30}"
+      BAN_MINUTES: "${BAN_MINUTES:-30}"
+      POLL_SECONDS: "5"
+    volumes:
+      - security-logs:/var/log/sysaplus
+      - blocklist:/blocklist
+    depends_on:
+      - backend
+    networks:
+      - sysaplus-net
+
+  # --- Rotador: claves JWT en caliente y control de antigüedad de API keys ---
+  secrets-rotator:
+    build:
+      context: ./infra/security/secrets
+    container_name: sysaplus-rotator
+    restart: unless-stopped
+    environment:
+      SECRETS_DIR: /secrets
+      LOG_DIR: /var/log/sysaplus
+      JWT_KEY_MAX_AGE_DAYS: "${JWT_KEY_MAX_AGE_DAYS:-30}"
+      # Debe superar la vida máxima de una sesión "recordarme" (7 días).
+      JWT_KEY_RETENTION_HOURS: "${JWT_KEY_RETENTION_HOURS:-720}"
+      API_KEY_MAX_AGE_DAYS: "${API_KEY_MAX_AGE_DAYS:-90}"
+      ROTATION_CHECK_INTERVAL_MINUTES: "${ROTATION_CHECK_INTERVAL_MINUTES:-60}"
+    volumes:
+      - secrets:/secrets
+      - security-logs:/var/log/sysaplus
+    healthcheck:
+      # El backend arranca cuando el keyring ya existe.
+      test: ["CMD", "node", "-e", "require('node:fs').accessSync('/secrets/jwt-keys.json')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - sysaplus-net
+
+  # --- Observabilidad: logs, dashboards y alarmas ---
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: sysaplus-loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./infra/security/observability/loki/config.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+    networks:
+      - sysaplus-net
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: sysaplus-promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./infra/security/observability/promtail/config.yml:/etc/promtail/config.yml:ro
+      - security-logs:/var/log/sysaplus:ro
+    depends_on:
+      - loki
+    networks:
+      - sysaplus-net
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: sysaplus-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-sysaplus}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./infra/security/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/security/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - loki
+    networks:
+      - sysaplus-net
+
+  alerts:
+    build:
+      context: ./infra/security/observability/alerts
+    container_name: sysaplus-alerts
+    restart: unless-stopped
+    environment:
+      LOKI_URL: "http://loki:3100"
+      ALERTS_FILE: /alerts/alerts.jsonl
+      EVAL_INTERVAL_SECONDS: "60"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      ALERT_WEBHOOK: "${ALERT_WEBHOOK:-}"
+    volumes:
+      - alerts-data:/alerts
+    ports:
+      - "127.0.0.1:${ALERTS_PORT:-9099}:9099"
+    depends_on:
+      - loki
+    networks:
+      - sysaplus-net
+
+volumes:
+  security-logs:
+  blocklist:
+  secrets:
+  loki-data:
+  grafana-data:
+  alerts-data:

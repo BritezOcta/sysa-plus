@@ -1,6 +1,6 @@
 .loginPage {
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100vh / var(--a11y-text-scale, 1));
+  min-height: calc(100svh / var(--a11y-text-scale, 1));
   display: grid;
   place-items: center;
   padding: 24px 16px;

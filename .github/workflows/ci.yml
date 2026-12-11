@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, tipos, tests y build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Generar cliente Prisma
+        run: pnpm --filter backend db:generate
+
+      - name: Lint del frontend
+        run: pnpm --filter sysaplus lint
+
+      - name: Chequeo de tipos del backend
+        run: pnpm --filter backend typecheck
+
+      - name: Tests unitarios del backend
+        run: pnpm --filter backend test
+
+      - name: Build del backend
+        run: pnpm --filter backend build
+
+      - name: Build del frontend
+        run: pnpm --filter sysaplus build

@@ -5,11 +5,8 @@ import {
   Routes,
   useNavigate,
 } from "react-router";
-import {
-  AuthProvider,
-  useAuth,
-  useAuthenticatedUser,
-} from "./auth/AuthContext";
+import { AuthProvider, useAuth, useAuthenticatedUser } from "./auth/AuthContext";
+import { AccessibilityLauncher } from "./accessibility/AccessibilityLauncher";
 import { GuestOnlyRoute, ProtectedRoute } from "./auth/ProtectedRoute";
 import { WelcomeToast } from "./auth/WelcomeToast";
 import { APP_ROUTES } from "./constants";
@@ -144,6 +141,7 @@ function App() {
           <Route path="*" element={<Navigate to={APP_ROUTES.HOME} replace />} />
         </Routes>
         <WelcomeToast />
+        <AccessibilityLauncher />
       </AuthProvider>
     </BrowserRouter>
   );

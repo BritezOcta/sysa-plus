@@ -1,5 +1,5 @@
 .page {
-  min-height: 100vh;
+  min-height: calc(100vh / var(--a11y-text-scale, 1));
   display: flex;
   align-items: flex-start;
   justify-content: center;

@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# El lockfile contiene hashes, no secretos; evita falsos positivos.
+[[allowlists]]
+paths = ['''pnpm-lock\.yaml''']

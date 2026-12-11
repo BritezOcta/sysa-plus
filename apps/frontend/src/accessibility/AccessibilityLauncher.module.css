@@ -1,0 +1,39 @@
+.launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--sa-border, #dbe3ee);
+  border-radius: 50%;
+  background: var(--sa-surface, #ffffff);
+  color: var(--sa-accent, #1a8fd1);
+  box-shadow: 0 6px 20px rgba(10, 18, 38, 0.18);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(10, 18, 38, 0.24);
+}
+
+.launcher:focus-visible {
+  outline: 3px solid #ffbf00;
+  outline-offset: 2px;
+}
+
+/* Con texto muy grande el botón no debe tapar el contenido en pantallas chicas. */
+@media (max-width: 520px) {
+  .launcher {
+    right: 12px;
+    bottom: 12px;
+    width: 44px;
+    height: 44px;
+  }
+}
