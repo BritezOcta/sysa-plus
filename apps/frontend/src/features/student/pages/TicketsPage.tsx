@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   TICKET_CATEGORY_LABELS,
   TICKET_STATUS_LABELS,
@@ -45,7 +45,8 @@ export function TicketsPage() {
   const [replyText, setReplyText] = useState("");
   const [replying, setReplying] = useState(false);
 
-  const load = useCallback(async () => {
+  async function load() {
+    setLoading(true);
     setError(null);
     try {
       const list = await ticketsApi.listMyTickets();
@@ -55,11 +56,30 @@ export function TicketsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    ticketsApi
+      .listMyTickets()
+      .then((list) => {
+        if (!cancelled) {
+          setTickets(list);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "No se pudieron cargar tus tickets.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();

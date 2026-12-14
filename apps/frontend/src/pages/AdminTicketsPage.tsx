@@ -66,8 +66,28 @@ export default function AdminTicketsPage() {
   }, []);
 
   useEffect(() => {
-    void load(filter);
-  }, [filter, load]);
+    let cancelled = false;
+    ticketsApi
+      .listAdminTickets(filter)
+      .then((data) => {
+        if (!cancelled) {
+          setTickets(data.tickets);
+          setPendingCount(data.pendingCount);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "No se pudieron cargar los tickets.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filter]);
 
   async function handleReply(ticketId: number, e: FormEvent) {
     e.preventDefault();
@@ -117,8 +137,12 @@ export default function AdminTicketsPage() {
             aria-selected={filter === tab.key}
             className={`${common.btn} ${common.btnGhost} ${filter === tab.key ? s.tabActive : ""}`}
             onClick={() => {
-              setFilter(tab.key);
-              setOpenTicketId(null);
+              if (tab.key !== filter) {
+                setLoading(true);
+                setError(null);
+                setFilter(tab.key);
+                setOpenTicketId(null);
+              }
             }}
           >
             {tab.label}
