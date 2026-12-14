@@ -370,13 +370,12 @@ export const courseEnrollmentService = {
     ]);
 
     const subjects: AvailableSubjectDto[] = planSubjects
-      // Las materias ya regularizadas o aprobadas no se vuelven a cursar, y las que está
-      // cursando se ofrecen recién cuando termine ese cuatrimestre.
+      // Las materias ya regularizadas o aprobadas no se vuelven a cursar. Las que está cursando
+      // se informan con su cuatrimestre: se pueden inscribir recién cuando termine.
       .filter(
         (sps) =>
           !history.approved.has(sps.studyPlanSubjectId) &&
-          !history.regular.has(sps.studyPlanSubjectId) &&
-          !inProgress.has(sps.studyPlanSubjectId),
+          !history.regular.has(sps.studyPlanSubjectId),
       )
       .map((sps) => ({
         studyPlanSubjectId: sps.studyPlanSubjectId,
@@ -385,6 +384,7 @@ export const courseEnrollmentService = {
         year: sps.subjectYear,
         semester: sps.semester,
         missingRequirements: findMissingRequirements(sps.requirements, history),
+        inProgressPeriod: inProgress.get(sps.studyPlanSubjectId) ?? null,
         commissions: sps.courseOfferings.map(toCommissionDto),
       }));
 

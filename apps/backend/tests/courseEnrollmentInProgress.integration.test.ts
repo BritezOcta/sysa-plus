@@ -1,6 +1,6 @@
 /**
  * Inscripción a cursadas (RF-04): una materia que el alumno está cursando en un cuatrimestre que
- * todavía no terminó no se ofrece ni se acepta para el próximo.
+ * todavía no terminó se informa como en curso y no se acepta para el próximo.
  *
  *   TEST_DATABASE_URL="sqlserver://...;database=sysaplus_test_<algo>;..." pnpm exec tsx --test tests/courseEnrollmentInProgress.integration.test.ts
  */
@@ -26,7 +26,7 @@ const day = (offset: number) => {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset));
 };
 
-test("una materia en curso no se ofrece ni se acepta para el próximo cuatrimestre", async (t) => {
+test("una materia en curso se informa como tal y no se acepta para el próximo cuatrimestre", async (t) => {
   assert.equal(await prisma.user.count(), 0, "La base de pruebas debe estar vacía");
 
   // CURSANDO: inscripto en el cuatrimestre en curso.
@@ -107,13 +107,20 @@ test("una materia en curso no se ofrece ni se acepta para el próximo cuatrimest
   };
 
   try {
-    await t.test("la lista del próximo cuatrimestre no incluye la materia que está cursando", async () => {
+    await t.test("la lista marca en qué cuatrimestre está cursando la materia, y solo esa", async () => {
       const response = await fetch(`${base}/course-enrollments`, { headers: { cookie } });
       assert.equal(response.status, 200);
-      const data = (await response.json()) as { subjects: { subjectCode: string }[] };
+      const data = (await response.json()) as {
+        subjects: { subjectCode: string; inProgressPeriod: { year: number; semester: number } | null }[];
+      };
       assert.deepEqual(
-        data.subjects.map((s) => s.subjectCode).sort(),
-        ["EC-CANCELADA", "EC-LIBRE_ELECCION", "EC-SIN_CERRAR"],
+        Object.fromEntries(data.subjects.map((s) => [s.subjectCode, s.inProgressPeriod])),
+        {
+          "EC-CURSANDO": { year: 2090, semester: 2 },
+          "EC-SIN_CERRAR": null,
+          "EC-CANCELADA": null,
+          "EC-LIBRE_ELECCION": null,
+        },
       );
     });
 

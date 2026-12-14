@@ -50,6 +50,8 @@ export interface AvailableSubject {
   semester: number | null
   /** Correlatividades para cursar que el alumno todavía no cumple (vacío = habilitado) */
   missingRequirements: MissingRequirement[]
+  /** Cuatrimestre todavía no terminado en el que ya la está cursando (null = no la cursa) */
+  inProgressPeriod: { year: number; semester: number } | null
   commissions: Commission[]
 }
 

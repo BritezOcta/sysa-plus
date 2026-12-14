@@ -20,6 +20,10 @@ function subjectMeta(subject: AvailableSubject): string {
 
 function unavailableReasons(subject: AvailableSubject): string[] {
   const reasons: string[] = [];
+  if (subject.inProgressPeriod) {
+    const { semester, year } = subject.inProgressPeriod;
+    reasons.push(`La estás cursando (${semester}° cuat. ${year})`);
+  }
   if (subject.missingRequirements.length > 0) {
     const reqs = subject.missingRequirements
       .map((m) => `${m.subjectName} (${m.requiredCondition === "APROBADA" ? "aprobada" : "regularizada"})`)
@@ -52,7 +56,10 @@ export default function AvailableSubjectsList({
     const hasOpenSeat = subject.commissions.some((c) => c.enrolledCount < c.capacity);
     const isAvailable =
       isEnrolled ||
-      (subject.commissions.length > 0 && subject.missingRequirements.length === 0 && hasOpenSeat);
+      (subject.commissions.length > 0 &&
+        subject.missingRequirements.length === 0 &&
+        !subject.inProgressPeriod &&
+        hasOpenSeat);
 
     if (isAvailable) availableSubjects.push(subject);
     else unavailableSubjects.push(subject);
