@@ -2,8 +2,10 @@
  * Datos para la presentación del Administrador y el Profesor (carrera TUP-2024).
  * Uso: pnpm --filter backend db:seed:speech
  *
- * Se carga encima del seed FRGP y no modifica a los alumnos que ya existen. Corre una sola vez:
- * si ya existe la profesora de la demo (DNI 22222222), no hace nada.
+ * Se carga encima del seed FRGP. Siempre deja estos usuarios con la clave 12345678:
+ *   - Admin 11111111: el admin que ya existe (antes 20111222) o uno nuevo.
+ *   - Alumno 33333333: Juan Pérez (antes 40123456) o uno nuevo.
+ * Los datos de la demo se cargan una sola vez: si ya existe la profesora (DNI 22222222), se saltean.
  *
  * Qué deja armado:
  *   - Prof. Mariana López (DNI 22222222 / 12345678), con:
@@ -34,8 +36,10 @@ import {
 } from "../src/types/academic.js";
 
 const CAREER_CODE = "TUP-2024";
-const TEACHER = { dni: "22222222", firstName: "Mariana", lastName: "López", password: "12345678" };
-const STUDENT_PASSWORD = "12345678";
+const DEMO_PASSWORD = "12345678";
+const DEMO_LOGINS = { admin: "11111111", student: "33333333" };
+const TEACHER = { dni: "22222222", firstName: "Mariana", lastName: "López", password: DEMO_PASSWORD };
+const STUDENT_PASSWORD = DEMO_PASSWORD;
 const PROMOTION_GRADE = 8;
 const RISK_THRESHOLD_PERCENT = 80;
 
@@ -120,9 +124,90 @@ function attendanceCondition(percent: number) {
   return ENROLLMENT_STATUS.REGULAR;
 }
 
+/**
+ * Deja el admin en 11111111 y a Juan Pérez en 33333333, ambos con la clave de la demo.
+ * Corre siempre (también si los datos ya estaban cargados). En orden de preferencia:
+ * el usuario que ya tiene ese DNI, el que tenía el DNI anterior, otro existente del rol, o uno nuevo.
+ */
+async function ensureDemoLogins() {
+  const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
+  const login = { passwordHash: hash, mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null };
+
+  async function ensure(o: {
+    dni: string;
+    role: "ADMINISTRADOR" | "ALUMNO";
+    previousDni: string;
+    pickExisting?: () => Promise<{ userId: number } | null>;
+    create: () => Promise<unknown>;
+  }) {
+    const current = await prisma.user.findUnique({ where: { dni: o.dni } });
+    if (current) {
+      if (current.role !== o.role) throw new Error(`El DNI ${o.dni} ya es de un ${current.role}: liberalo antes de correr el seed.`);
+      await prisma.user.update({ where: { userId: current.userId }, data: login });
+      return `${current.firstName} ${current.lastName}`;
+    }
+    const existing =
+      (await prisma.user.findFirst({ where: { dni: o.previousDni, role: o.role } })) ?? (await o.pickExisting?.());
+    if (existing) {
+      const u = await prisma.user.update({ where: { userId: existing.userId }, data: { dni: o.dni, ...login } });
+      return `${u.firstName} ${u.lastName}`;
+    }
+    await o.create();
+    return "creado";
+  }
+
+  const admin = await ensure({
+    dni: DEMO_LOGINS.admin,
+    role: "ADMINISTRADOR",
+    previousDni: "20111222",
+    pickExisting: () => prisma.user.findFirst({ where: { role: "ADMINISTRADOR", isActive: true }, orderBy: { userId: "asc" } }),
+    create: () =>
+      prisma.user.create({
+        data: {
+          dni: DEMO_LOGINS.admin, role: "ADMINISTRADOR", firstName: "Carlos", lastName: "Gómez",
+          email: "admin.demo@sysa.test", ...login, administratorProfile: { create: {} },
+        },
+      }),
+  });
+
+  const student = await ensure({
+    dni: DEMO_LOGINS.student,
+    role: "ALUMNO",
+    previousDni: "40123456",
+    create: async () => {
+      const legajoTaken = await prisma.studentProfile.findUnique({ where: { legajo: "30001" } });
+      const plan = await prisma.studyPlan.findFirst({ where: { isActive: true, career: { careerCode: CAREER_CODE } } });
+      const user = await prisma.user.create({
+        data: {
+          dni: DEMO_LOGINS.student, role: "ALUMNO", firstName: "Juan", lastName: "Pérez",
+          email: "juan.perez@alumnos.sysa.test", ...login,
+          studentProfile: { create: { legajo: legajoTaken ? "39999" : "30001" } },
+        },
+        include: { studentProfile: true },
+      });
+      if (plan) {
+        await prisma.studentCareer.create({
+          data: {
+            studentId: user.studentProfile!.studentId, careerId: plan.careerId, admissionYear: 2026,
+            academicStatus: "ACTIVO", studentStudyPlans: { create: { studyPlanId: plan.studyPlanId } },
+          },
+        });
+      }
+    },
+  });
+
+  console.log(`✔ Admin: DNI ${DEMO_LOGINS.admin} (${admin}) · Alumno: DNI ${DEMO_LOGINS.student} (${student}) · clave ${DEMO_PASSWORD}`);
+}
+
 async function main() {
-  if (await prisma.user.findUnique({ where: { dni: TEACHER.dni } })) {
-    console.log(`Ya existe la profesora de la demo (DNI ${TEACHER.dni}). No se cargó nada.`);
+  await ensureDemoLogins();
+
+  const teacher = await prisma.user.findUnique({ where: { dni: TEACHER.dni } });
+  if (teacher) {
+    if (teacher.role !== "PROFESOR" || teacher.lastName !== TEACHER.lastName) {
+      throw new Error(`El DNI ${TEACHER.dni} ya es de ${teacher.firstName} ${teacher.lastName} (${teacher.role}): liberalo antes de correr el seed.`);
+    }
+    console.log(`Ya existe la profesora de la demo (DNI ${TEACHER.dni}). Los datos de la demo ya estaban cargados.`);
     return;
   }
   if (await prisma.academicPeriod.findUnique({ where: { year_semester: { year: 2027, semester: 1 } } })) {
