@@ -32,6 +32,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generar cliente Prisma
+        env:
+          DATABASE_URL: "sqlserver://localhost:1433;database=sysaplus;user=sa;password=placeholder;trustServerCertificate=true"
         run: pnpm --filter backend db:generate
 
       - name: Lint del frontend

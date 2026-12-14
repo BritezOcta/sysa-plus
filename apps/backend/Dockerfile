@@ -6,6 +6,7 @@ RUN apk add --no-cache openssl libc6-compat sed
 WORKDIR /app
 
 # Habilitar pnpm con la versión del proyecto
+ENV COREPACK_HOME=/opt/corepack
 RUN corepack enable && corepack prepare pnpm@10.28.2 --activate
 
 # Copiar archivos de configuración del workspace para cachear dependencias
@@ -28,7 +29,11 @@ RUN pnpm db:generate
 RUN pnpm build
 
 # Limpiar posibles saltos de línea Windows CRLF del script de entrada
-RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
+RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh \
+    && mkdir -p /var/log/sysaplus /blocklist /secrets \
+    && chown -R node:node /app /opt/corepack /var/log/sysaplus /blocklist /secrets
+
+USER node
 
 EXPOSE 3000
 

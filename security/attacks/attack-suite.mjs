@@ -5,7 +5,12 @@
  *
  * Uso: BASE_URL=http://localhost:5173 node security/attacks/attack-suite.mjs
  */
+import http from "node:http";
+import https from "node:https";
+
 const BASE_URL = (process.env.BASE_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+const parsedBase = new URL(BASE_URL);
+const transport = parsedBase.protocol === "https:" ? https : http;
 
 let passed = 0;
 let failed = 0;
@@ -20,12 +25,43 @@ function fail(name, detail) {
   console.error(`  FAIL  ${name} — ${detail}`);
 }
 
-async function request(path, init = {}) {
-  try {
-    return await fetch(`${BASE_URL}${path}`, { redirect: "manual", ...init });
-  } catch (error) {
-    throw new Error(`No se pudo conectar a ${BASE_URL}: ${error}`);
-  }
+function request(path, init = {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const headers = { ...init.headers };
+    if (init.body !== undefined && !Object.keys(headers).some((k) => k.toLowerCase() === "content-length")) {
+      headers["content-length"] = Buffer.byteLength(init.body);
+    }
+    const req = transport.request(
+      {
+        hostname: parsedBase.hostname,
+        port: parsedBase.port || (parsedBase.protocol === "https:" ? 443 : 80),
+        method: init.method ?? "GET",
+        path,
+        headers,
+      },
+      (res) => {
+        res.resume();
+        const responseHeaders = new Headers();
+        for (const [key, value] of Object.entries(res.headers)) {
+          if (Array.isArray(value)) responseHeaders.set(key, value.join(", "));
+          else if (value !== undefined) responseHeaders.set(key, value);
+        }
+        if (!settled) {
+          settled = true;
+          resolve({ status: res.statusCode ?? 0, headers: responseHeaders });
+        }
+      },
+    );
+    req.on("error", (error) => {
+      if (!settled) {
+        settled = true;
+        reject(new Error(`No se pudo conectar a ${BASE_URL}: ${error}`));
+      }
+    });
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
 }
 
 async function expectStatus(name, path, expected, init) {

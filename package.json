@@ -21,5 +21,10 @@
     "seguridad:review": "node scripts/static-review.mjs --fail-on high",
     "seguridad:rotate-db": "node scripts/rotate-db-password.mjs",
     "deploy": "node scripts/deploy.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn": ">=7.1.0"
+    }
   }
 }

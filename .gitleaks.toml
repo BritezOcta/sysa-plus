@@ -1,6 +1,12 @@
 [extend]
 useDefault = true
 
-# El lockfile contiene hashes, no secretos; evita falsos positivos.
-[[allowlists]]
-paths = ['''pnpm-lock\.yaml''']
+# El lockfile contiene hashes, no secretos; rf02-isolated-test-secret es un valor ficticio de test.
+[allowlist]
+paths = [
+  '''pnpm-lock\.yaml''',
+]
+regexTarget = "line"
+regexes = [
+  '''rf02-isolated-test-secret''',
+]

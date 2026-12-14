@@ -16,7 +16,7 @@ services:
     image: alpine:3.21
     container_name: sysaplus-logs-init
     restart: "no"
-    command: ["sh", "-c", "mkdir -p /logs/waf && chown 101:101 /logs/waf && chmod 755 /logs/waf"]
+    command: ["sh", "-c", "mkdir -p /logs/waf && chown 101:101 /logs/waf && chmod 755 /logs/waf && chmod 777 /logs"]
     volumes:
       - security-logs:/logs
     networks:
@@ -63,6 +63,11 @@ services:
       - "80"
     volumes:
       - security-logs:/var/log/sysaplus
+    depends_on:
+      backend:
+        condition: service_started
+      security-logs-init:
+        condition: service_completed_successfully
 
   # --- Backend: logs JSON, lista de IPs bloqueadas y keyring JWT ---
   backend:
@@ -116,6 +121,9 @@ services:
     volumes:
       - secrets:/secrets
       - security-logs:/var/log/sysaplus
+    depends_on:
+      security-logs-init:
+        condition: service_completed_successfully
     healthcheck:
       # El backend arranca cuando el keyring ya existe.
       test: ["CMD", "node", "-e", "require('node:fs').accessSync('/secrets/jwt-keys.json')"]

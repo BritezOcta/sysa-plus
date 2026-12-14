@@ -28,10 +28,17 @@ FROM nginx:alpine AS runner
 COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 # Directorio de logs JSON (lo comparte un volumen con Promtail y security-guard)
-RUN mkdir -p /var/log/sysaplus
+RUN apk add --no-cache libcap \
+    && setcap cap_net_bind_service=+ep /usr/sbin/nginx \
+    && apk del libcap \
+    && mkdir -p /var/log/sysaplus \
+    && sed -i 's|/run/nginx.pid|/tmp/nginx.pid|' /etc/nginx/nginx.conf \
+    && chown -R nginx:nginx /var/cache/nginx /var/log/nginx /var/log/sysaplus /etc/nginx/conf.d
 
 # Copiar archivos estáticos compilados
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
+
+USER nginx
 
 EXPOSE 80
 
