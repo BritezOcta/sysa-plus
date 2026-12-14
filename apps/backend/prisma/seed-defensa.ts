@@ -7,10 +7,13 @@
  * - Las fechas son RELATIVAS AL DÍA EN QUE SE CORRE: siempre deja un cuatrimestre en curso,
  *   la inscripción a cursadas del próximo abierta y un turno de examen abierto. Correrlo
  *   cerca de la defensa (un día o dos antes).
- * - Re-ejecutable: primero borra todo lo de la carrera TUP-2024 (comisiones, inscripciones,
- *   notas, asistencias, mesas) y los alumnos @alumnos.sysa.test. El plan, las materias, las
- *   correlatividades y los docentes se conservan y se reutilizan.
- * - Ajusta las fechas de los períodos que usa (son compartidos con otras carreras).
+ * - Convive con seed-frgp y seed-speech. Orden: db:seed:frgp → db:seed:speech → db:seed:defensa
+ *   (seed-speech no corre si ya existe el 1° cuatrimestre 2027, que este seed crea si falta).
+ * - Re-ejecutable: primero borra solo lo suyo (sus 16 alumnos, sus comisiones "_D…" y sus turnos
+ *   "Turno de …" / "Mesas de …"). El plan, las materias, las correlatividades y los docentes se
+ *   conservan y se reutilizan.
+ * - Los períodos que ya existen conservan sus fechas: solo se amplían para que el cuatrimestre
+ *   actual siga en curso y la inscripción del próximo esté abierta hoy.
  * - Condiciones de cursada calculadas con la misma regla que la app (computeCourseCondition):
  *   asistencia ≥ 75 %, parciales (o recuperatorio) ≥ 6 para regularizar y ≥ 8 para promocionar.
  *
@@ -36,6 +39,15 @@ import type { SeedSlot } from "./data/frgp/types.js";
 
 const STUDENT_DOMAIN = "@alumnos.sysa.test";
 const STUDENT_DNI_BASE = 41_000_000;
+/** Legajos 41001 en adelante: seed-speech puede dejar a Juan Pérez con el 30001. */
+const STUDENT_LEGAJO_BASE = 41_001;
+/**
+ * Segunda letra de las comisiones de este seed ("1DN111" en vez de "1CN111"): no chocan con las
+ * de seed-frgp ni seed-speech, y reset() borra solo estas.
+ */
+const COMMISSION_TAG = "D";
+/** Nombres de los turnos de examen de este seed ("Turno de julio 2026", "Mesas de diciembre 2026"). */
+const EXAM_SESSION_PREFIXES = ["Turno de ", "Mesas de "];
 const STUDENT_PASSWORD = "Alumno123!";
 const TEACHER_DOMAIN = "docentes.sysa.test";
 const TEACHER_DNI_BASE = 90_000_000;
@@ -140,7 +152,7 @@ const DEMO_COURSES: Record<number, Record<string, CourseScript>> = {
     "4": { attendance: 1, p1: 9, p2: 8, expect: ENROLLMENT_STATUS.APROBADA },
   },
   1: {
-    "5": { attendance: 0.94, p1: 8, p2: 9, expect: ENROLLMENT_STATUS.REGULAR },
+    "5": { attendance: 0.94, p1: 7, p2: 9, expect: ENROLLMENT_STATUS.REGULAR },
     "6": { attendance: 0.6, p1: 6, p2: 5, expect: ENROLLMENT_STATUS.LIBRE },
     "7": { attendance: 0.88, p1: 7, p2: 7, expect: ENROLLMENT_STATUS.REGULAR },
     "8": { attendance: 1, p1: 9, p2: 9, expect: ENROLLMENT_STATUS.APROBADA },
@@ -162,11 +174,19 @@ const DEMO_FINALS: Record<number, Record<string, number>> = {
 // Borrado de una corrida anterior
 // ---------------------------------------------------------------------------
 
+/**
+ * Borra solo lo que crea este seed, para convivir con seed-frgp y seed-speech en la misma base:
+ * sus alumnos (por DNI), sus comisiones (prefijo de COMMISSION_TAG) y sus turnos de examen.
+ */
 async function reset() {
   const ofCareer = { career: { careerCode: TUP.code } };
-  const offeringOfCareer = { studyPlanSubject: { studyPlan: ofCareer } };
-  const enrollment = { OR: [{ studentCareer: ofCareer }, { courseOffering: offeringOfCareer }] };
-  const seedUser = { email: { endsWith: STUDENT_DOMAIN } };
+  const seedUser = { dni: { in: STUDENTS.map((_, i) => String(STUDENT_DNI_BASE + i + 1)) } };
+  const seedCareer = { ...ofCareer, studentProfile: { user: seedUser } };
+  const seedOffering = {
+    studyPlanSubject: { studyPlan: ofCareer },
+    OR: [1, 2].map((semester) => ({ commission: { startsWith: `${semester}${COMMISSION_TAG}` } })),
+  };
+  const enrollment = { OR: [{ studentCareer: seedCareer }, { courseOffering: seedOffering }] };
 
   await prisma.attendance.deleteMany({ where: { courseEnrollment: enrollment } });
   await prisma.assessmentGrade.deleteMany({ where: { courseEnrollment: enrollment } });
@@ -174,29 +194,35 @@ async function reset() {
   await prisma.surveySubmission.deleteMany({ where: { courseEnrollment: enrollment } });
   await prisma.courseEnrollment.deleteMany({ where: enrollment });
 
-  await prisma.classSession.deleteMany({ where: { courseOffering: offeringOfCareer } });
-  await prisma.courseSchedule.deleteMany({ where: { courseOffering: offeringOfCareer } });
-  await prisma.teacherAssignment.deleteMany({ where: { courseOffering: offeringOfCareer } });
-  await prisma.surveyResponse.deleteMany({ where: { courseOffering: offeringOfCareer } });
+  await prisma.classSession.deleteMany({ where: { courseOffering: seedOffering } });
+  await prisma.courseSchedule.deleteMany({ where: { courseOffering: seedOffering } });
+  await prisma.teacherAssignment.deleteMany({ where: { courseOffering: seedOffering } });
+  await prisma.surveyResponse.deleteMany({ where: { courseOffering: seedOffering } });
   // Los recuperatorios referencian al parcial: van primero.
-  await prisma.assessment.deleteMany({ where: { courseOffering: offeringOfCareer, recoversAssessmentId: { not: null } } });
-  await prisma.assessment.deleteMany({ where: { courseOffering: offeringOfCareer } });
-  await prisma.courseOffering.deleteMany({ where: offeringOfCareer });
+  await prisma.assessment.deleteMany({ where: { courseOffering: seedOffering, recoversAssessmentId: { not: null } } });
+  await prisma.assessment.deleteMany({ where: { courseOffering: seedOffering } });
+  await prisma.courseOffering.deleteMany({ where: seedOffering });
 
-  const callOfCareer = { studyPlanSubject: { studyPlan: ofCareer } };
-  const sessionIds = (
-    await prisma.examCall.findMany({ where: callOfCareer, select: { examSessionId: true }, distinct: ["examSessionId"] })
-  ).map((c) => c.examSessionId);
-  await prisma.examEnrollment.deleteMany({ where: { OR: [{ studentCareer: ofCareer }, { examCall: callOfCareer }] } });
-  await prisma.examCall.deleteMany({ where: callOfCareer });
-  // Solo los turnos que quedaron vacíos (eran solo de la TUP).
-  await prisma.examSession.deleteMany({ where: { examSessionId: { in: sessionIds }, examCalls: { none: {} } } });
+  // Turnos de este seed: los que se llaman como los crea y tienen mesas de la TUP.
+  const seedSession = {
+    OR: EXAM_SESSION_PREFIXES.map((prefix) => ({ examName: { startsWith: prefix } })),
+    examCalls: { some: { studyPlanSubject: { studyPlan: ofCareer } } },
+  };
+  const sessionIds = (await prisma.examSession.findMany({ where: seedSession, select: { examSessionId: true } })).map(
+    (s) => s.examSessionId,
+  );
+  const seedCall = { examSessionId: { in: sessionIds } };
+  await prisma.examEnrollment.deleteMany({ where: { OR: [{ studentCareer: seedCareer }, { examCall: seedCall }] } });
+  await prisma.examCall.deleteMany({ where: seedCall });
+  await prisma.examSession.deleteMany({ where: { examSessionId: { in: sessionIds } } });
 
-  await prisma.certificate.deleteMany({ where: { studentCareer: ofCareer } });
-  await prisma.studentStudyPlan.deleteMany({ where: { studentCareer: ofCareer } });
-  await prisma.studentCareer.deleteMany({ where: ofCareer });
+  await prisma.certificate.deleteMany({ where: { studentCareer: seedCareer } });
+  await prisma.studentStudyPlan.deleteMany({ where: { studentCareer: seedCareer } });
+  await prisma.studentCareer.deleteMany({ where: seedCareer });
   await prisma.studentProfile.deleteMany({ where: { user: seedUser } });
   await prisma.auditLog.deleteMany({ where: { user: seedUser } });
+  // Tickets que hayan abierto en una demo anterior (los mensajes se borran en cascada).
+  await prisma.supportTicket.deleteMany({ where: { studentUser: seedUser } });
   // Los avisos se borran en cascada con el usuario.
   await prisma.user.deleteMany({ where: seedUser });
 }
@@ -314,7 +340,18 @@ interface Period {
   ago: number;
   start: Date;
   end: Date;
+  enrollEnd: Date;
 }
+
+interface PeriodDates {
+  start: Date;
+  end: Date;
+  enrollStart: Date;
+  enrollEnd: Date;
+}
+
+const earliest = (a: Date, b: Date) => (a < b ? a : b);
+const latest = (a: Date, b: Date) => (a > b ? a : b);
 
 async function setupPeriods(today: Date) {
   const currentStart = addWeeks(today, -12);
@@ -323,25 +360,58 @@ async function setupPeriods(today: Date) {
     const index = today.getUTCFullYear() * 2 + (today.getUTCMonth() < 6 ? 0 : 1) - ago;
     return { year: Math.floor(index / 2), semester: (index % 2) + 1 };
   };
-  const upsert = async (ago: number, start: Date, end: Date, enrollStart: Date, enrollEnd: Date): Promise<Period> => {
+  /**
+   * Crea el período con las fechas deseadas o, si ya existe (seed-frgp, seed-speech), conserva las
+   * suyas y solo las amplía con `widen` para que lo que necesita la demo siga valiendo hoy.
+   */
+  const upsert = async (ago: number, wanted: PeriodDates, widen?: (d: PeriodDates) => PeriodDates): Promise<Period> => {
     const l = label(ago);
-    const data = { periodStartDate: start, periodEndDate: end, enrollmentStartDate: enrollStart, enrollmentEndDate: enrollEnd };
-    const p = await prisma.academicPeriod.upsert({
-      where: { year_semester: l },
-      update: data,
-      create: { ...l, ...data },
-    });
-    return { id: p.academicPeriodId, ...l, ago, start, end };
+    const existing = await prisma.academicPeriod.findUnique({ where: { year_semester: l } });
+    let d = wanted;
+    if (existing) {
+      d = {
+        start: existing.periodStartDate,
+        end: existing.periodEndDate,
+        enrollStart: existing.enrollmentStartDate ?? wanted.enrollStart,
+        enrollEnd: existing.enrollmentEndDate ?? wanted.enrollEnd,
+      };
+      if (widen) d = widen(d);
+    }
+    const data = { periodStartDate: d.start, periodEndDate: d.end, enrollmentStartDate: d.enrollStart, enrollmentEndDate: d.enrollEnd };
+    const p = existing
+      ? await prisma.academicPeriod.update({ where: { academicPeriodId: existing.academicPeriodId }, data })
+      : await prisma.academicPeriod.create({ data: { ...l, ...data } });
+    return { id: p.academicPeriodId, ...l, ago, start: d.start, end: d.end, enrollEnd: d.enrollEnd };
   };
 
   const past: Period[] = [];
   for (let ago = PAST_PERIODS; ago >= 1; ago--) {
     const start = addWeeks(currentStart, -26 * ago);
-    past.push(await upsert(ago, start, addWeeks(start, 16), addWeeks(start, -2), addWeeks(start, -1)));
+    past.push(await upsert(ago, { start, end: addWeeks(start, 16), enrollStart: addWeeks(start, -2), enrollEnd: addWeeks(start, -1) }));
   }
-  const current = await upsert(0, currentStart, addWeeks(today, 4), addWeeks(currentStart, -2), addWeeks(currentStart, -1));
+  const currentWanted = {
+    start: currentStart,
+    end: addWeeks(today, 4),
+    enrollStart: addWeeks(currentStart, -2),
+    enrollEnd: addWeeks(currentStart, -1),
+  };
+  const current = await upsert(0, currentWanted, (d) => ({
+    ...d,
+    start: earliest(d.start, currentWanted.start),
+    end: latest(d.end, currentWanted.end),
+  }));
   const nextStart = addWeeks(current.end, 8);
-  const next = await upsert(-1, nextStart, addWeeks(nextStart, 16), addDays(today, -7), addDays(today, 45));
+  const nextWanted = {
+    start: nextStart,
+    end: addWeeks(nextStart, 16),
+    enrollStart: addDays(today, -7),
+    enrollEnd: addDays(today, 45),
+  };
+  const next = await upsert(-1, nextWanted, (d) => ({
+    ...d,
+    enrollStart: earliest(d.enrollStart, nextWanted.enrollStart),
+    enrollEnd: latest(d.enrollEnd, nextWanted.enrollEnd),
+  }));
   return { past, current, next };
 }
 
@@ -448,7 +518,7 @@ async function main() {
 
   async function createOffering(key: string, period: Period, shift: Shift, kind: OfferingKind): Promise<Offering> {
     const grid = gridFor(key, shift);
-    const name = `${period.semester}C${grid.commission.slice(2)}`;
+    const name = `${period.semester}${COMMISSION_TAG}${grid.commission.slice(2)}`;
     // En serie: dos docentes nuevos en paralelo tomarían el mismo DNI.
     const teacherIds: number[] = [];
     for (const t of grid.teachers) {
@@ -534,7 +604,7 @@ async function main() {
         lastName: spec.lastName,
         email: `${plain(spec.firstName)}.${plain(spec.lastName)}${STUDENT_DOMAIN}`,
         passwordHash,
-        studentProfile: { create: { legajo: String(30001 + i) } },
+        studentProfile: { create: { legajo: String(STUDENT_LEGAJO_BASE + i) } },
       },
       include: { studentProfile: true },
     });
@@ -771,7 +841,7 @@ async function main() {
     add("Bienvenida a SysA+", "Desde acá vas a poder consultar tu estado académico, inscribirte y recibir los comunicados de la facultad.", "info", null, 80, true);
     add(
       `Inscripción a cursadas: ${nextLabel}`,
-      `Ya está abierta la inscripción a cursadas del ${nextLabel}. Tenés tiempo hasta el ${iso(addDays(today, 45)).split("-").reverse().join("/")}.`,
+      `Ya está abierta la inscripción a cursadas del ${nextLabel}. Tenés tiempo hasta el ${iso(next.enrollEnd).split("-").reverse().join("/")}.`,
       "info",
       "/alumno/inscripcion-cursado",
       6,
@@ -833,7 +903,7 @@ async function main() {
   console.log(`\n✔ Datos de la defensa listos en ${seconds} s (TUP, ${subjects.length} materias):`);
   console.log(`  - Cuatrimestre en curso: ${current.semester}° ${current.year} (${iso(current.start)} al ${iso(current.end)})`);
   console.log(`  - Historial: ${past.map((p) => `${p.semester}° ${p.year}`).join(", ")} con un turno de finales después de cada uno (${finalsCount} finales)`);
-  console.log(`  - Inscripción a cursadas abierta para el ${nextLabel} hasta ${iso(addDays(today, 45))}`);
+  console.log(`  - Inscripción a cursadas abierta para el ${nextLabel} hasta ${iso(next.enrollEnd)}`);
   console.log(`  - Turno abierto: "${openSession.examName}" (inscripción hasta ${iso(addDays(today, 10))})`);
   console.log(`  - ${offerings.size} comisiones, ${counts.enrollments} cursadas, ${counts.sessions} clases, ${counts.attendances} asistencias, ${counts.grades} notas`);
   console.log(`  - ${students.length} alumnos: DNI ${STUDENT_DNI_BASE + 1} a ${STUDENT_DNI_BASE + students.length} / clave ${STUDENT_PASSWORD}`);
