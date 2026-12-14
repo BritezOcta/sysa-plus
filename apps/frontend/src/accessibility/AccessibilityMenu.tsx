@@ -1,5 +1,6 @@
 import { useId, useRef, type CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
+import { useTheme } from '../features/student/useTheme'
 import { handleDialogTrapKeyDown, useDialogFocusTrap } from '../hooks'
 import { useAccessibility } from './AccessibilityContext'
 import {
@@ -89,6 +90,7 @@ interface Props {
 /** Panel lateral de preferencias de accesibilidad. Los cambios se aplican al instante. */
 export function AccessibilityMenu({ onClose }: Props) {
   const { settings, updateSetting, resetSettings } = useAccessibility()
+  const { theme } = useTheme()
   const panelRef = useRef<HTMLDivElement>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
   const id = useId()
@@ -102,7 +104,8 @@ export function AccessibilityMenu({ onClose }: Props) {
       updateSetting(key, value)
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className="sysa-app sysa-student" data-theme={theme} style={{ display: 'contents' }}>
+      <div className={styles.backdrop} onClick={onClose}>
       <div
         ref={panelRef}
         className={styles.panel}
@@ -187,6 +190,7 @@ export function AccessibilityMenu({ onClose }: Props) {
           </button>
         </footer>
       </div>
+    </div>
     </div>
   )
 }
