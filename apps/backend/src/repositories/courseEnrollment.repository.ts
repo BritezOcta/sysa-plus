@@ -120,6 +120,27 @@ export const courseEnrollmentRepository = {
     return { approved, regular };
   },
 
+  /**
+   * Materias que el alumno está cursando en otro período que todavía no terminó (cualquier
+   * inscripción no cancelada), con el período en que las cursa.
+   */
+  async findSubjectsInProgress(studentCareerId: number, excludeAcademicPeriodId: number, today: Date) {
+    const courses = await prisma.courseEnrollment.findMany({
+      where: {
+        studentCareerId,
+        enrollmentStatus: { not: ENROLLMENT_STATUS.CANCELADA },
+        courseOffering: {
+          academicPeriodId: { not: excludeAcademicPeriodId },
+          academicPeriod: { periodEndDate: { gte: today } },
+        },
+      },
+      select: {
+        courseOffering: { select: { studyPlanSubjectId: true, academicPeriod: { select: { year: true, semester: true } } } },
+      },
+    });
+    return new Map(courses.map((c) => [c.courseOffering.studyPlanSubjectId, c.courseOffering.academicPeriod]));
+  },
+
   /** Materias activas del plan con sus comisiones abiertas en el período (vacío si no hay oferta). */
   findOfferedPlanSubjects(studyPlanId: number, academicPeriodId: number) {
     const offeringFilter = { academicPeriodId, offeringStatus: OFFERING_STATUS.ABIERTA };

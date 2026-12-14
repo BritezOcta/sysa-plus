@@ -31,6 +31,7 @@ const ERROR_TITLES: Record<string, string> = {
   ALREADY_ENROLLED: 'Ya estás inscripto',
   ALREADY_ENROLLED_IN_SUBJECT: 'Ya estás inscripto en esta materia',
   SUBJECT_ALREADY_COMPLETED: 'Materia ya cursada',
+  SUBJECT_IN_PROGRESS: 'Materia en curso',
   OFFERING_NOT_AVAILABLE: 'Comisión no disponible',
   OFFERING_NOT_FOUND: 'Comisión no disponible',
   NO_ACTIVE_CAREER: 'Sin carrera activa',

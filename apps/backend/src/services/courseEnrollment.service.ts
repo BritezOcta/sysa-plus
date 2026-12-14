@@ -34,6 +34,7 @@ export const ENROLLMENT_ERROR_CODES = {
   OFFERING_NOT_FOUND: "OFFERING_NOT_FOUND",
   OFFERING_NOT_AVAILABLE: "OFFERING_NOT_AVAILABLE",
   SUBJECT_ALREADY_COMPLETED: "SUBJECT_ALREADY_COMPLETED",
+  SUBJECT_IN_PROGRESS: "SUBJECT_IN_PROGRESS",
   CORRELATIVITIES_NOT_MET: "CORRELATIVITIES_NOT_MET",
   ALREADY_ENROLLED: "ALREADY_ENROLLED",
   ALREADY_ENROLLED_IN_SUBJECT: "ALREADY_ENROLLED_IN_SUBJECT",
@@ -355,8 +356,9 @@ export const courseEnrollmentService = {
       return { period: null, student, subjects: [], enrollments: [] };
     }
 
-    const [history, planSubjects, activeEnrollments] = await Promise.all([
+    const [history, inProgress, planSubjects, activeEnrollments] = await Promise.all([
       repo.findAcademicHistory(context.studentCareerId),
+      repo.findSubjectsInProgress(context.studentCareerId, period.academicPeriodId, today),
       repo.findOfferedPlanSubjects(
         context.studyPlanId,
         period.academicPeriodId,
@@ -368,11 +370,13 @@ export const courseEnrollmentService = {
     ]);
 
     const subjects: AvailableSubjectDto[] = planSubjects
-      // Las materias ya regularizadas o aprobadas no se vuelven a cursar.
+      // Las materias ya regularizadas o aprobadas no se vuelven a cursar, y las que está
+      // cursando se ofrecen recién cuando termine ese cuatrimestre.
       .filter(
         (sps) =>
           !history.approved.has(sps.studyPlanSubjectId) &&
-          !history.regular.has(sps.studyPlanSubjectId),
+          !history.regular.has(sps.studyPlanSubjectId) &&
+          !inProgress.has(sps.studyPlanSubjectId),
       )
       .map((sps) => ({
         studyPlanSubjectId: sps.studyPlanSubjectId,
@@ -465,6 +469,17 @@ export const courseEnrollmentService = {
         409,
         ENROLLMENT_ERROR_CODES.SUBJECT_ALREADY_COMPLETED,
         `Ya tenés ${subjectName} regularizada o aprobada, no necesitás volver a cursarla.`,
+      );
+    }
+
+    const ongoing = (await repo.findSubjectsInProgress(studentCareerId, academicPeriodId, today)).get(
+      subject.studyPlanSubjectId,
+    );
+    if (ongoing) {
+      throw new AppError(
+        409,
+        ENROLLMENT_ERROR_CODES.SUBJECT_IN_PROGRESS,
+        `Ya estás cursando ${subjectName} en el ${ongoing.semester}° cuatrimestre ${ongoing.year}. Si no la regularizás, vas a poder volver a inscribirte cuando termine esa cursada.`,
       );
     }
 
