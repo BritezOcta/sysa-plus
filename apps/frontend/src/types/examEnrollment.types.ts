@@ -56,9 +56,18 @@ export interface StudentExamEnrollment {
   canCancel: boolean
 }
 
+export interface UnavailableExamSubject {
+  studyPlanSubjectId: number
+  subjectCode: string
+  subjectName: string
+  year: number | null
+  reason: string
+}
+
 export interface ExamEnrollmentOverview {
   session: ExamSession | null
   student: { isActive: boolean; careerName: string; studyPlan: string }
   calls: ExamCall[]
+  unavailableSubjects?: UnavailableExamSubject[]
   enrollments: StudentExamEnrollment[]
 }

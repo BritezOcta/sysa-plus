@@ -25,6 +25,20 @@ services:
     networks:
       - sysaplus-net
 
+  # Redis para Pub/Sub de cupos en tiempo real entre workers del backend
+  redis:
+    image: redis:7-alpine
+    container_name: sysaplus-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sysaplus-net
+
   # API Backend (Node.js + Express + Prisma)
   backend:
     build:
@@ -36,6 +50,7 @@ services:
       PORT: 3000
       NODE_ENV: "${NODE_ENV:-production}"
       DATABASE_URL: "${DATABASE_URL:-sqlserver://sqlserver:1433;database=sysaplus;user=sa;password=SysAPlus2026!Secure;encrypt=true;trustServerCertificate=true;}"
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379}"
       JWT_SECRET: "${JWT_SECRET:-sysaplus_super_secret_jwt_key_2026!}"
       SESSION_HOURS: "${SESSION_HOURS:-8}"
       REMEMBER_ME_DAYS: "${REMEMBER_ME_DAYS:-7}"
@@ -55,6 +70,8 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
     depends_on:
       sqlserver:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - sysaplus-net

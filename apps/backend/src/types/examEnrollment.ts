@@ -64,6 +64,14 @@ export interface StudentExamEnrollmentDto {
   canCancel: boolean;
 }
 
+export interface UnavailableExamSubjectDto {
+  studyPlanSubjectId: number;
+  subjectCode: string;
+  subjectName: string;
+  year: number | null;
+  reason: string;
+}
+
 export interface ExamEnrollmentOverviewDto {
   /** null = no hay ningún turno con ventana de inscripción configurada. */
   session: ExamSessionDto | null;
@@ -73,6 +81,8 @@ export interface ExamEnrollmentOverviewDto {
     studyPlan: string;
   };
   calls: ExamCallDto[];
+  /** Materias pendientes del plan que no tienen mesa abierta en este turno. */
+  unavailableSubjects: UnavailableExamSubjectDto[];
   /** Inscripciones vigentes a mesas que todavía no se tomaron, de cualquier turno. */
   enrollments: StudentExamEnrollmentDto[];
 }

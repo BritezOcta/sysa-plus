@@ -9,5 +9,6 @@ export const courseEnrollmentRouter = Router();
 courseEnrollmentRouter.use(requireAuth, requireRole(ROLES.ALUMNO));
 
 courseEnrollmentRouter.get("/", courseEnrollmentController.overview);
+courseEnrollmentRouter.get("/stream", courseEnrollmentController.stream);
 courseEnrollmentRouter.post("/", courseEnrollmentController.enroll);
 courseEnrollmentRouter.delete("/:courseEnrollmentId", courseEnrollmentController.cancel);

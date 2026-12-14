@@ -17,6 +17,7 @@ export const APP_ROUTES = {
   ADMIN_TEACHER_ASSIGNMENTS: "/admin/asignacion-docentes",
   ADMIN_ENROLLMENT: "/admin/inscripciones",
   ADMIN_USERS: "/admin/usuarios",
+  ADMIN_TICKETS: "/admin/tickets",
   CHANGE_PASSWORD: "/cuenta/contrasena",
   VERIFY_CERTIFICATE: "/verificar",
 } as const;

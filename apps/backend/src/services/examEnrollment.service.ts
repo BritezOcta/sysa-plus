@@ -294,12 +294,12 @@ export const examEnrollmentService = {
       studyPlan: context.studyPlanResolution,
     };
     const enrollments = upcoming.map((e) => toEnrollmentDto(e, today));
-    if (!session) return { session: null, student, calls: [], enrollments };
+    if (!session) return { session: null, student, calls: [], unavailableSubjects: [], enrollments };
 
-    const calls = await repo.findOpenCalls(
-      session.examSessionId,
-      context.studyPlanId,
-    );
+    const [calls, planSubjects] = await Promise.all([
+      repo.findOpenCalls(session.examSessionId, context.studyPlanId),
+      repo.findActivePlanSubjects(context.studyPlanId),
+    ]);
     const enrolledCallIds = new Set(enrollments.map((e) => e.examCallId));
     const enrolledSubjectIds = new Set(
       enrollments.map((e) => e.studyPlanSubjectId),
@@ -355,10 +355,28 @@ export const examEnrollmentService = {
       });
     }
 
+    const subjectsWithCalls = new Set(callDtos.map((c) => c.studyPlanSubjectId));
+    const unavailableSubjects = planSubjects
+      .filter(
+        (sps) =>
+          !standing.approved.has(sps.studyPlanSubjectId) &&
+          !subjectsWithCalls.has(sps.studyPlanSubjectId),
+      )
+      .map((sps) => ({
+        studyPlanSubjectId: sps.studyPlanSubjectId,
+        subjectCode: sps.subject.subjectCode,
+        subjectName: sps.subject.subjectName,
+        year: sps.subjectYear,
+        reason: standing.regularSince.has(sps.studyPlanSubjectId)
+          ? "Sin mesa abierta en este turno"
+          : "Sin mesa abierta en este turno (y sin regularidad vigente)",
+      }));
+
     return {
       session: toSessionDto(session, today),
       student,
       calls: callDtos,
+      unavailableSubjects,
       enrollments,
     };
   },

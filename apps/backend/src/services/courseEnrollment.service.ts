@@ -23,6 +23,7 @@ import type {
   StudentEnrollmentDto,
 } from "../types/courseEnrollment.js";
 import { AUDIT_ACTIONS, auditService } from "./audit.service.js";
+import { enrollmentRealtimeService } from "./enrollmentRealtime.service.js";
 import { notificationsService } from "./notifications.service.js";
 
 export const ENROLLMENT_ERROR_CODES = {
@@ -549,6 +550,7 @@ export const courseEnrollmentService = {
       );
     }
     const courseEnrollmentId = reservation.courseEnrollmentId;
+    void enrollmentRealtimeService.publishQuotaForOffering(courseOfferingId);
 
     await auditService.record({
       userId: user.userId,
@@ -627,6 +629,9 @@ export const courseEnrollmentService = {
     }
 
     await repo.cancelEnrollment(courseEnrollmentId);
+    void enrollmentRealtimeService.publishQuotaForOffering(
+      enrollment.courseOffering.courseOfferingId,
+    );
 
     await auditService.record({
       userId: user.userId,

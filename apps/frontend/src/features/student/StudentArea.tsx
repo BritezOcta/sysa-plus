@@ -13,6 +13,7 @@ import { CursadoPage } from "./pages/CursadoPage";
 import { AsistenciasPage } from "./pages/AsistenciasPage";
 import { AvisosPage } from "./pages/AvisosPage";
 import { CorrelatividadesPage } from "./pages/CorrelatividadesPage";
+import { TicketsPage } from "./pages/TicketsPage";
 
 interface Props {
   user: StudentUser;
@@ -57,6 +58,7 @@ export function StudentArea({ user, onLogout }: Props) {
           />
           {/* RF-11: generación y descarga de certificados */}
           <Route path="certificados" element={<CertificadosPage />} />
+          <Route path="tickets" element={<TicketsPage />} />
           <Route path="password" element={<CambioPasswordPage />} />
           <Route path="avisos" element={<AvisosPage />} />
           <Route path="*" element={<Navigate to="/alumno" replace />} />

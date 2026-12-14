@@ -371,6 +371,8 @@ model User {
   studentProfile       StudentProfile?
   teacherProfile       TeacherProfile?
   notifications        Notification[]
+  supportTickets       SupportTicket[]        @relation("StudentTickets")
+  ticketMessages       SupportTicketMessage[] @relation("TicketMessages")
 
   @@index([role], map: "IX_USERS_ROLE")
   @@map("USERS")
@@ -480,4 +482,36 @@ model LoginIpThrottle {
   blockedUntil DateTime? @map("BLOCKED_UNTIL")
 
   @@map("LOGIN_IP_THROTTLE")
+}
+
+/// Tickets de consulta/reclamo elevados por alumnos a los administradores.
+model SupportTicket {
+  ticketId      Int                    @id(map: "PK_SUPPORT_TICKET") @default(autoincrement()) @map("TICKET_ID")
+  studentUserId Int                    @map("STUDENT_USER_ID")
+  subject       String                 @map("SUBJECT") @db.NVarChar(200)
+  category      String                 @map("CATEGORY") @db.NVarChar(40)
+  description   String                 @map("DESCRIPTION") @db.NVarChar(2000)
+  /// PENDIENTE | EN_PROCESO | RESUELTO | CERRADO
+  status        String                 @default("PENDIENTE", map: "DF_SUPPORT_TICKET_STATUS") @map("STATUS") @db.NVarChar(20)
+  createdAt     DateTime               @default(dbgenerated("sysutcdatetime()"), map: "DF_SUPPORT_TICKET_CREATED_AT") @map("CREATED_AT")
+  updatedAt     DateTime               @default(dbgenerated("sysutcdatetime()"), map: "DF_SUPPORT_TICKET_UPDATED_AT") @map("UPDATED_AT")
+  studentUser   User                   @relation("StudentTickets", fields: [studentUserId], references: [userId], onDelete: NoAction, onUpdate: NoAction, map: "FK_SUPPORT_TICKET_STUDENT")
+  messages      SupportTicketMessage[]
+
+  @@index([studentUserId], map: "IX_SUPPORT_TICKET_STUDENT")
+  @@index([status, updatedAt(sort: Desc)], map: "IX_SUPPORT_TICKET_STATUS")
+  @@map("SUPPORT_TICKET")
+}
+
+model SupportTicketMessage {
+  messageId    Int           @id(map: "PK_SUPPORT_TICKET_MESSAGE") @default(autoincrement()) @map("MESSAGE_ID")
+  ticketId     Int           @map("TICKET_ID")
+  authorUserId Int           @map("AUTHOR_USER_ID")
+  body         String        @map("BODY") @db.NVarChar(2000)
+  createdAt    DateTime      @default(dbgenerated("sysutcdatetime()"), map: "DF_SUPPORT_TICKET_MSG_CREATED_AT") @map("CREATED_AT")
+  ticket       SupportTicket @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade, onUpdate: NoAction, map: "FK_SUPPORT_TICKET_MSG_TICKET")
+  author       User          @relation("TicketMessages", fields: [authorUserId], references: [userId], onDelete: NoAction, onUpdate: NoAction, map: "FK_SUPPORT_TICKET_MSG_AUTHOR")
+
+  @@index([ticketId, createdAt], map: "IX_SUPPORT_TICKET_MSG_TICKET")
+  @@map("SUPPORT_TICKET_MESSAGE")
 }

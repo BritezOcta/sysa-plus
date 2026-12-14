@@ -27,6 +27,7 @@ import AdminEnrollmentPage from "./pages/AdminEnrollmentPage";
 import AdminUsersPage from "./pages/AdminUsersPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import AdminReportsPage from "./pages/AdminReportsPage";
+import AdminTicketsPage from "./pages/AdminTicketsPage";
 
 function StudentRoute() {
   const navigate = useNavigate();
@@ -96,6 +97,7 @@ function App() {
             <Route path={APP_ROUTES.ADMIN_ENROLLMENT} element={<AdminEnrollmentPage />} />
             <Route path={APP_ROUTES.ADMIN_USERS} element={<AdminUsersPage />} />
             <Route path={APP_ROUTES.ADMIN_RECORDS} element={<AdminRecordsPage />} />
+            <Route path={APP_ROUTES.ADMIN_TICKETS} element={<AdminTicketsPage />} />
           </Route>
           {/* Ruta vieja: la inscripción a cursada (RF-04) vive dentro del menú del alumno. */}
           <Route

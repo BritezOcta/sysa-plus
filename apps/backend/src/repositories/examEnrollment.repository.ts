@@ -70,6 +70,19 @@ export const examEnrollmentRepository = {
     });
   },
 
+  /** Materias activas del plan para informar cuáles no tienen mesa abierta en el turno. */
+  findActivePlanSubjects(studyPlanId: number) {
+    return prisma.studyPlanSubject.findMany({
+      where: { studyPlanId, isActive: true },
+      orderBy: [{ subjectYear: "asc" }, { semester: "asc" }, { studyPlanSubjectId: "asc" }],
+      select: {
+        studyPlanSubjectId: true,
+        subjectYear: true,
+        subject: subjectNameSelect,
+      },
+    });
+  },
+
   /** Mesas abiertas de un turno para las materias activas del plan, en orden de fecha. */
   findOpenCalls(examSessionId: number, studyPlanId: number) {
     return prisma.examCall.findMany({

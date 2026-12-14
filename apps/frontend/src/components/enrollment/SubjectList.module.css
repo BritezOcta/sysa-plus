@@ -110,3 +110,68 @@
   color: #64748b;
   font-size: 0.95rem;
 }
+
+.unavailableBox {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.unavailableTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1.25rem;
+  background: transparent;
+  border: 0;
+  color: #1e293b;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unavailableTrigger:hover {
+  background-color: #f8fafc;
+}
+
+.unavailableTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.unavailableMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.unavailableCount {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  background-color: #f1f5f9;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.chevron {
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.unavailableBody {
+  padding: 1rem 1.25rem 1.25rem;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.cardUnavailable {
+  opacity: 0.92;
+}

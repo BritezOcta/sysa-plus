@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Outlet, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router";
+import { ticketsApi } from "../../api/tickets.api";
 import { useAuth, useAuthenticatedUser } from "../../auth/AuthContext";
 import { APP_ROUTES, ROLE_LABELS } from "../../constants";
 import { getUserFullName, getUserInitials } from "../../helpers/UserDisplayHelper";
@@ -9,7 +10,17 @@ import type { NavGroup, NavItem } from "./navTypes";
 import { ADMIN_HOME, ADMIN_NAV_GROUPS, TEACHER_HOME, TEACHER_NAV_GROUPS } from "./roleNav";
 
 /** Marco de Administrador o Profesor, con modo claro y oscuro (la preferencia se guarda en el navegador). */
-function StaffShell({ navGroups, homeItem, crumbRoot }: { navGroups: NavGroup[]; homeItem: NavItem; crumbRoot: string }) {
+function StaffShell({
+  navGroups,
+  homeItem,
+  crumbRoot,
+  badgeFor,
+}: {
+  navGroups: NavGroup[];
+  homeItem: NavItem;
+  crumbRoot: string;
+  badgeFor?: (item: NavItem) => { text: string; warn: boolean } | null;
+}) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const user = useAuthenticatedUser();
@@ -25,6 +36,7 @@ function StaffShell({ navGroups, homeItem, crumbRoot }: { navGroups: NavGroup[];
       homeItem={homeItem}
       crumbRoot={crumbRoot}
       allowDarkMode
+      badgeFor={badgeFor}
       user={{ name: getUserFullName(user), meta: ROLE_LABELS[user.role], initials: getUserInitials(user) }}
       onLogout={() => void handleLogout()}
       topbarExtra={<NotificationBell />}
@@ -33,7 +45,36 @@ function StaffShell({ navGroups, homeItem, crumbRoot }: { navGroups: NavGroup[];
 }
 
 export function AdminShell() {
-  return <StaffShell navGroups={ADMIN_NAV_GROUPS} homeItem={ADMIN_HOME} crumbRoot="Administración" />;
+  const [pendingTickets, setPendingTickets] = useState(0);
+  const location = useLocation();
+
+  useEffect(() => {
+    let active = true;
+    ticketsApi
+      .getAdminPendingCount()
+      .then((count) => {
+        if (active) setPendingTickets(count);
+      })
+      .catch(() => {
+        // Si falla el contador, no bloquea el shell.
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
+
+  return (
+    <StaffShell
+      navGroups={ADMIN_NAV_GROUPS}
+      homeItem={ADMIN_HOME}
+      crumbRoot="Administración"
+      badgeFor={(item) =>
+        item.badge === "tickets" && pendingTickets > 0
+          ? { text: String(pendingTickets), warn: true }
+          : null
+      }
+    />
+  );
 }
 
 export function TeacherShell() {

@@ -120,11 +120,11 @@ export const courseEnrollmentRepository = {
     return { approved, regular };
   },
 
-  /** Materias del plan con al menos una comisión abierta en el período, con sus comisiones. */
+  /** Materias activas del plan con sus comisiones abiertas en el período (vacío si no hay oferta). */
   findOfferedPlanSubjects(studyPlanId: number, academicPeriodId: number) {
     const offeringFilter = { academicPeriodId, offeringStatus: OFFERING_STATUS.ABIERTA };
     return prisma.studyPlanSubject.findMany({
-      where: { studyPlanId, isActive: true, courseOfferings: { some: offeringFilter } },
+      where: { studyPlanId, isActive: true },
       orderBy: [{ subjectYear: "asc" }, { semester: "asc" }, { studyPlanSubjectId: "asc" }],
       select: {
         studyPlanSubjectId: true,
@@ -231,6 +231,7 @@ export const courseEnrollmentRepository = {
         studentCareer: { select: { studentProfile: { select: { userId: true } } } },
         courseOffering: {
           select: {
+            courseOfferingId: true,
             commission: true,
             academicPeriod: { select: periodSelect },
             studyPlanSubject: { select: { subject: subjectNameSelect } },

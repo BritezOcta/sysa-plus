@@ -33,6 +33,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "alumnos", label: "Alumnos", to: APP_ROUTES.ADMIN_STUDENTS, icon: "fileText", description: "Alumnos por comisión y observaciones" },
       { id: "actas", label: "Actas", to: APP_ROUTES.ADMIN_RECORDS, icon: "pencil", description: "Actas cerradas y reapertura" },
+      { id: "tickets", label: "Tickets pendientes", to: APP_ROUTES.ADMIN_TICKETS, icon: "bell", description: "Consultas y reclamos elevados por alumnos", badge: "tickets" },
     ],
   },
   {

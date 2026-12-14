@@ -107,6 +107,12 @@ export const NAV_GROUPS: NavGroup[] = [
         "Certificado de alumno regular y otras constancias",
       ),
       item(
+        "tickets",
+        "Mesa de tickets",
+        "fileText",
+        "Elevá consultas o reclamos a la administración",
+      ),
+      item(
         "password",
         "Cambio de contraseña",
         "lock",

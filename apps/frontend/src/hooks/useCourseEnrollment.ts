@@ -99,6 +99,54 @@ export function useCourseEnrollment() {
     }
   }, [])
 
+  // Cupos en tiempo real vía SSE + Redis Pub/Sub: actualiza el cupo de cada comisión sin recargar toda la pantalla.
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return
+    const stream = new EventSource('/api/course-enrollments/stream', { withCredentials: true })
+
+    const onQuota = (event: MessageEvent<string>) => {
+      try {
+        const payload = JSON.parse(event.data) as {
+          courseOfferingId?: number
+          enrolledCount?: number
+          capacity?: number
+        }
+        if (
+          typeof payload.courseOfferingId !== 'number' ||
+          typeof payload.enrolledCount !== 'number' ||
+          typeof payload.capacity !== 'number'
+        ) {
+          return
+        }
+        const { courseOfferingId, enrolledCount, capacity } = payload
+        setOverview((prev) => {
+          if (!prev) return prev
+          let changed = false
+          const subjects = prev.subjects.map((sub) => {
+            const hasComm = sub.commissions.some((c) => c.courseOfferingId === courseOfferingId)
+            if (!hasComm) return sub
+            changed = true
+            return {
+              ...sub,
+              commissions: sub.commissions.map((c) =>
+                c.courseOfferingId === courseOfferingId ? { ...c, enrolledCount, capacity } : c,
+              ),
+            }
+          })
+          return changed ? { ...prev, subjects } : prev
+        })
+      } catch {
+        // Ignorar eventos malformados
+      }
+    }
+
+    stream.addEventListener('quota', onQuota as EventListener)
+    return () => {
+      stream.removeEventListener('quota', onQuota as EventListener)
+      stream.close()
+    }
+  }, [])
+
   function retryLoad() {
     setLoadState({ status: 'loading' })
     void refresh()
